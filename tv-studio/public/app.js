@@ -25,6 +25,15 @@ const I18N = {
     statusOk: 'تم بنجاح',
     statusError: 'تنبيه / خطأ',
     localOnly: '127.0.0.1 فقط · جلسة محمية',
+    settingsBtn: '⚙ الإعدادات والتحديثات',
+    updModalTitle: 'إعدادات التحديثات (تلقائي ويدوي)',
+    closeBtn: 'إغلاق',
+    autoCheckTitle: 'فحص تلقائي للتحديثات عند فتح المنصة',
+    autoCheckDesc: 'يتحقق بصمت من مستودع GitHub الرسمي ويعلمك فور توفر إصدار جديد.',
+    autoApplyTitle: 'تحديث تلقائي آمن (Fast-Forward فقط)',
+    autoApplyDesc: 'يجلب التحديثات الموقّعة من main تلقائياً فقط إذا كانت ملفاتك نظيفة بدون تعديلات محلية.',
+    manualCheckBtn: 'فحص التحديثات يدوياً الآن',
+    applyUpdateBtn: 'تحديث المنصة الآن',
     connectTitle: 'الاتصال وفحص التلفاز (قراءة فقط)',
     connectSub: 'يفحص الرام والنظام وجاهزية عكس الشاشة ويقترح لك النسخة الأنسب تلقائياً بدون أي تعديل.',
     scanBtn: 'بحث تلقائي على الشبكة',
@@ -90,6 +99,15 @@ const I18N = {
     statusOk: 'Completed',
     statusError: 'Attention / Error',
     localOnly: '127.0.0.1 only · Token Protected',
+    settingsBtn: '⚙ Settings & Updates',
+    updModalTitle: 'Update Settings (Auto & Manual)',
+    closeBtn: 'Close',
+    autoCheckTitle: 'Automatically check for updates on startup',
+    autoCheckDesc: 'Silently checks the official GitHub repository and notifies you when a new version is available.',
+    autoApplyTitle: 'Auto-apply safe fast-forward updates',
+    autoApplyDesc: 'Applies verified main updates automatically only when your working directory is clean.',
+    manualCheckBtn: 'Check for Updates Manually',
+    applyUpdateBtn: 'Apply Update Now',
     connectTitle: 'Connect & Read-Only Probe',
     connectSub: 'Reads RAM, Android version, and mirroring readiness to auto-recommend the ideal edition without modifying anything.',
     scanBtn: 'Auto-Discover on LAN',
@@ -775,6 +793,98 @@ document.getElementById('closeModalBtn').addEventListener('click', () => {
   document.getElementById('securityModal').classList.add('hidden');
 });
 
+function renderUpdateStatusBox(info) {
+  const box = document.getElementById('updateStatusBox');
+  if (!box) return;
+  box.replaceChildren(
+    makeProbeKv(lang === 'ar' ? 'الإصدار الحالي' : 'Current Version', `v${info.currentVersion || '4.0.0'} (${info.localSha || 'local'})`, true),
+    makeProbeKv(
+      lang === 'ar' ? 'حالة التحديث' : 'Update Status',
+      info.updateAvailable
+        ? (lang === 'ar' ? `يتوفر تحديث جديد (${info.remoteSha})` : `Update available (${info.remoteSha})`)
+        : (lang === 'ar' ? 'محدّث لآخر إصدار' : 'Up to date'),
+    ),
+    makeProbeKv(
+      lang === 'ar' ? 'آخر فحص' : 'Last Checked',
+      info.checkedAt || info.lastCheckedAt || (lang === 'ar' ? 'لم يُفحص بعد' : 'Not checked yet'),
+      true,
+    ),
+  );
+}
+
+async function loadUpdateSettingsUi() {
+  try {
+    const data = await api('/api/updates/settings');
+    const autoCheckEl = document.getElementById('autoCheckToggle');
+    const autoApplyEl = document.getElementById('autoApplyToggle');
+    if (autoCheckEl) autoCheckEl.checked = Boolean(data.settings.autoCheckOnStartup);
+    if (autoApplyEl) autoApplyEl.checked = Boolean(data.settings.autoApplySafeUpdates);
+    renderUpdateStatusBox({
+      currentVersion: data.currentVersion,
+      localSha: data.localSha,
+      lastCheckedAt: data.settings.lastCheckedAt,
+      updateAvailable: false,
+    });
+    if (data.settings.autoCheckOnStartup) {
+      const check = await api('/api/updates/check', 'POST', {});
+      renderUpdateStatusBox(check);
+      if (check.updateAvailable) {
+        logLine(`[AUTO-UPDATE] New version detected (${check.localSha} -> ${check.remoteSha}).`);
+        if (data.settings.autoApplySafeUpdates) {
+          const applied = await api('/api/updates/apply', 'POST', {});
+          logLine(`[AUTO-UPDATE] ${applied.message}`);
+        }
+      }
+    }
+  } catch {
+    // Non-fatal when offline
+  }
+}
+
+document.getElementById('openSettingsBtn').addEventListener('click', () => {
+  document.getElementById('settingsModal').classList.remove('hidden');
+});
+
+document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+  document.getElementById('settingsModal').classList.add('hidden');
+});
+
+async function persistUpdateToggles() {
+  try {
+    const autoCheckOnStartup = document.getElementById('autoCheckToggle').checked;
+    const autoApplySafeUpdates = document.getElementById('autoApplyToggle').checked;
+    await api('/api/updates/settings', 'POST', { autoCheckOnStartup, autoApplySafeUpdates });
+    logLine(`Saved update settings (autoCheck=${autoCheckOnStartup}, autoApply=${autoApplySafeUpdates}).`);
+  } catch (err) {
+    logLine(`[ERROR] ${err.message}`);
+  }
+}
+
+document.getElementById('autoCheckToggle').addEventListener('change', persistUpdateToggles);
+document.getElementById('autoApplyToggle').addEventListener('change', persistUpdateToggles);
+
+document.getElementById('manualCheckBtn').addEventListener('click', async () => {
+  try {
+    logLine('Checking GitHub for updates manually...');
+    const res = await api('/api/updates/check', 'POST', {});
+    renderUpdateStatusBox(res);
+    logLine(res.updateAvailable ? `Update available: ${res.remoteSha} (${res.remoteMessage})` : `Up to date (${res.localSha}).`);
+  } catch (err) {
+    logLine(`[ERROR] ${err.message}`);
+  }
+});
+
+document.getElementById('applyUpdateBtn').addEventListener('click', async () => {
+  try {
+    logLine('Applying safe fast-forward update...');
+    const res = await api('/api/updates/apply', 'POST', {});
+    logLine(res.message);
+    await loadUpdateSettingsUi();
+  } catch (err) {
+    logLine(`[ERROR] ${err.message}`);
+  }
+});
+
 (async () => {
   try {
     const [edData, catData] = await Promise.all([api('/api/editions'), api('/api/catalog')]);
@@ -783,6 +893,7 @@ document.getElementById('closeModalBtn').addEventListener('click', () => {
     applyI18n();
     setStatus('ready');
     logLine(`Loaded ${editionsList.length} unified editions (Standard / Medium / Lite) and ${catalogEntries.length} SHA-256 pinned packages.`);
+    loadUpdateSettingsUi();
   } catch (err) {
     setStatus('error');
     logLine(`[ERROR] ${err.message}`);

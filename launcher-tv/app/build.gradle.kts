@@ -21,8 +21,8 @@ android {
         applicationId = "com.auratv.launcher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 400
+        versionName = "4.0.0"
     }
 
     signingConfigs {

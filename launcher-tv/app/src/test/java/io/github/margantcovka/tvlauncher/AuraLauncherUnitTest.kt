@@ -4,6 +4,7 @@ import io.github.margantcovka.tvlauncher.data.AppFolder
 import io.github.margantcovka.tvlauncher.data.AuraEdition
 import io.github.margantcovka.tvlauncher.data.AuraLanguage
 import io.github.margantcovka.tvlauncher.data.AuraTheme
+import io.github.margantcovka.tvlauncher.data.AuraUpdateMode
 import io.github.margantcovka.tvlauncher.data.GridColumns
 import io.github.margantcovka.tvlauncher.data.PinHasher
 import org.junit.Assert.assertEquals
@@ -64,5 +65,7 @@ class AuraLauncherUnitTest {
         assertEquals(4, AuraEdition.LITE.defaultColumns)
         assertTrue(AuraEdition.LITE.liteVisuals)
         assertEquals(AuraEdition.MEDIUM, AuraEdition.fromId("unknown"))
+        assertEquals(AuraUpdateMode.MANUAL, AuraUpdateMode.AUTO_ON_SYNC.next())
+        assertEquals(AuraUpdateMode.AUTO_ON_SYNC, AuraUpdateMode.MANUAL.next())
     }
 }

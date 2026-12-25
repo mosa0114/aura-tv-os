@@ -673,10 +673,33 @@ input[type="text"]:focus {
 }
 
 .modal-card {
-  max-width: 480px;
+  max-width: 520px;
+  width: 100%;
   background: #171922;
   border: 1px solid var(--border-strong);
   border-radius: 22px;
   padding: 26px;
   line-height: 1.65;
+}
+
+.settings-stack {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.toggle-row input[type="checkbox"] {
+  margin-top: 4px;
+  transform: scale(1.15);
 }

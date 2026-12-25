@@ -51,6 +51,12 @@
     <string name="edition_standard">Standard (Pro · 5 Cols)</string>
     <string name="edition_medium">Medium (Balanced · 5 Cols)</string>
     <string name="edition_lite">Lite (Ultra-Fast · 4 Cols)</string>
+    <string name="settings_update_mode">Updates Mode</string>
+    <string name="update_mode_auto">Auto on Studio Sync</string>
+    <string name="update_mode_manual">Manual Only</string>
+    <string name="settings_manual_update">Check / Update Manually</string>
+    <string name="launcher_version_tag">v4.0.0 · Offline</string>
+    <string name="toast_manual_update_offline">AuraTV v4.0.0 is 100% offline. Use AuraTV Studio (PC) or the web platform to check &amp; push signed updates.</string>
     <string name="settings_columns">Grid Columns</string>
     <string name="columns_value">%1$d per row</string>
     <string name="settings_pin_lock">App Lock PIN</string>

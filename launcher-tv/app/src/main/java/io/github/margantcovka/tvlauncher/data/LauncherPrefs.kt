@@ -18,6 +18,17 @@ enum class AuraEdition(val id: String, val defaultColumns: Int, val liteVisuals:
     }
 }
 
+enum class AuraUpdateMode(val id: String) {
+    AUTO_ON_SYNC("auto"),
+    MANUAL("manual");
+
+    fun next(): AuraUpdateMode = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun fromId(id: String?): AuraUpdateMode = entries.firstOrNull { it.id == id } ?: AUTO_ON_SYNC
+    }
+}
+
 enum class AuraTheme(val id: String, val bgHex: Long) {
     MIDNIGHT_GLASS("midnight", 0xFF0B0B0DL),
     OLED_BLACK("oled", 0xFF000000L),
@@ -219,6 +230,10 @@ class LauncherPrefs(context: Context) {
             .apply()
     }
 
+    fun updateMode(): AuraUpdateMode = AuraUpdateMode.fromId(prefs.getString(KEY_UPDATE_MODE, null))
+
+    fun setUpdateMode(mode: AuraUpdateMode) = prefs.edit().putString(KEY_UPDATE_MODE, mode.id).apply()
+
     fun theme(): AuraTheme = AuraTheme.fromId(prefs.getString(KEY_THEME, null))
 
     fun setTheme(theme: AuraTheme) = prefs.edit().putString(KEY_THEME, theme.id).apply()
@@ -241,6 +256,7 @@ class LauncherPrefs(context: Context) {
         private const val KEY_THEME = "theme"
         private const val KEY_LANG = "lang"
         private const val KEY_EDITION = "edition"
+        private const val KEY_UPDATE_MODE = "update_mode"
     }
 }
 

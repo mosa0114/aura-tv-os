@@ -20,6 +20,7 @@
       <div class="topbar-actions">
         <span id="statusBadge" class="pill idle-pill" data-i18n="statusReady">جاهز للفحص</span>
         <span class="pill secure-pill" data-i18n="localOnly">127.0.0.1 فقط · جلسة محمية</span>
+        <button id="openSettingsBtn" class="btn secondary small" type="button" data-i18n="settingsBtn">⚙ الإعدادات والتحديثات</button>
         <button id="langToggle" class="btn ghost" type="button">English</button>
       </div>
     </header>
@@ -221,6 +222,37 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Updates & Platform Settings Modal (Auto + Manual Updates) -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card settings-modal-card">
+      <div class="card-head compact-head">
+        <h3 data-i18n="updModalTitle">إعدادات التحديثات (تلقائي ويدوي)</h3>
+        <button id="closeSettingsBtn" class="btn ghost small" type="button" data-i18n="closeBtn">إغلاق</button>
+      </div>
+      <div class="settings-stack">
+        <label class="toggle-row">
+          <input id="autoCheckToggle" type="checkbox" checked />
+          <div>
+            <strong data-i18n="autoCheckTitle">فحص تلقائي للتحديثات عند فتح المنصة</strong>
+            <span class="card-sub" data-i18n="autoCheckDesc">يتحقق بصمت من مستودع GitHub الرسمي ويعلمك فور توفر إصدار جديد.</span>
+          </div>
+        </label>
+        <label class="toggle-row">
+          <input id="autoApplyToggle" type="checkbox" />
+          <div>
+            <strong data-i18n="autoApplyTitle">تحديث تلقائي آمن (Fast-Forward فقط)</strong>
+            <span class="card-sub" data-i18n="autoApplyDesc">يجلب التحديثات الموقّعة من main تلقائياً فقط إذا كانت ملفاتك نظيفة بدون تعديلات محلية.</span>
+          </div>
+        </label>
+        <div id="updateStatusBox" class="probe-summary"></div>
+        <div class="row">
+          <button id="manualCheckBtn" class="btn primary" type="button" data-i18n="manualCheckBtn">فحص التحديثات يدوياً الآن</button>
+          <button id="applyUpdateBtn" class="btn secondary" type="button" data-i18n="applyUpdateBtn">تحديث المنصة الآن</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Post-Success Security Reminder Modal -->

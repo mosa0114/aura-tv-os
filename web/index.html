@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuraTV OS v4.0 — المنصة المتكاملة لتحويل تلفازك بستايل Apple TV + عرض شاشة الهاتف</title>
+  <meta name="description" content="منصة AuraTV OS المفتوحة المصدر: 3 نسخ موحّدة (القياسية، المتوسطة، الأقل فئة) لتحويل وتسريع تلفازات Android TV و Google TV بستايل Apple TV مع عكس شاشة iPhone و Android بضغطة زر." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1>AuraTV OS <span class="ver-tag">v4.0 Web</span></h1>
+          <p class="subtitle" data-i18n="subtitle">المنصة المتكاملة بستايل Apple TV — 3 نسخ موحّدة + عرض كامل لشاشة iPhone و Android + تحديث تلقائي ويدوي</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="liveUpdateBadge" class="pill secure-pill" data-i18n="statusChecking">جارٍ فحص التحديثات...</span>
+        <button id="openSettingsBtn" class="btn secondary small" type="button" data-i18n="settingsBtn">⚙ الإعدادات والتحديثات</button>
+        <a class="btn ghost small" href="https://github.com/mosa0114/aura-tv-os" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <button id="langToggle" class="btn ghost small" type="button">English</button>
+      </div>
+    </header>
+
+    <!-- Hero Banner -->
+    <section class="hero-card">
+      <div class="hero-copy">
+        <div class="hero-pills">
+          <span class="pill verified-pill" data-i18n="pillOffline">لانشر أوفلاين 100% · 0 إعلانات</span>
+          <span class="pill secure-pill" data-i18n="pillRootless">بدون Root · قابل للاسترجاع بضغطة زر</span>
+          <span class="pill idle-pill" data-i18n="pillSha">كل المصادر مثبّتة بـ SHA-256</span>
+        </div>
+        <h2 class="hero-title" data-i18n="heroTitle">حوّل تلفازك الثقيل إلى تجربة Apple TV فائقة السرعة مع عرض شاشة الآيفون والأندرويد بضغطة زر</h2>
+        <p class="hero-desc" data-i18n="heroDesc">
+          اختر واحدة من 3 نسخ موحّدة (القياسية، المتوسطة، الأقل فئة)، وثبّت الواجهة والتنظيف وحجب الإعلانات ومستقبل AirPlay / Cast بضغطة زر واحدة على حاسوبك أو حمّل الحزم الموثّقة مباشرةً.
+        </p>
+        <div class="cta-row">
+          <a href="#editions" class="btn primary hero-cta" data-i18n="heroPrimary">اختر نسختك الآن (3 فئات)</a>
+          <a href="#install" class="btn secondary" data-i18n="heroInstall">التنصيب بضغطة زر (Windows)</a>
+          <a href="#mirroring" class="btn ghost" data-i18n="heroMirror">عرض شاشة iPhone و Android</a>
+        </div>
+      </div>
+    </section>
+
+    <main class="grid">
+      <!-- 1. Smart TV Edition Recommender + 3 Unified Editions ONLY -->
+      <section id="editions" class="card">
+        <div class="card-head">
+          <div class="step-title">
+            <span class="step-num">1</span>
+            <div>
+              <h2 data-i18n="editionsTitle">النسخ الـ 3 الموحّدة فقط (القياسية · المتوسطة · الأقل فئة)</h2>
+              <p class="card-sub" data-i18n="editionsSub">حدد مواصفات تلفازك أدناه ليختار النظام النسخة المثالية لك تلقائياً، أو اختر مباشرةً.</p>
+            </div>
+          </div>
+          <div class="recommender-bar">
+            <label class="rec-field">
+              <span data-i18n="ramLabel">رام التلفاز:</span>
+              <select id="ramSelect">
+                <option value="1024">1 GB – 1.5 GB (ثقيل/قديم)</option>
+                <option value="2048" selected>1.5 GB – 2 GB (متوسط)</option>
+                <option value="3072">2.5 GB – 4 GB+ (قوي / 4K)</option>
+              </select>
+            </label>
+            <label class="rec-field">
+              <span data-i18n="apiLabel">أندرويد التلفاز:</span>
+              <select id="apiSelect">
+                <option value="21">Android 5.0 – 5.1</option>
+                <option value="26">Android 8.0</option>
+                <option value="30" selected>Android 9 – 14 / Google TV</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div id="editionsGrid" class="editions-grid"></div>
+      </section>
+
+      <!-- 2. One-Click PC Installer & Direct Verified Downloads -->
+      <section id="install" class="card">
+        <div class="card-head">
+          <div class="step-title">
+            <span class="step-num">2</span>
+            <div>
+              <h2 data-i18n="installTitle">التنصيب والتحويل بضغطة زر (Windows + تحميل مباشر للحزم الموثّقة)</h2>
+              <p class="card-sub" data-i18n="installSub">شغّل الأمر التالي في PowerShell لتثبيت وتشغيل AuraTV Studio على حاسوبك والاتصال الفوري بتلفازك عبر Wi-Fi، أو حمّل كل APK موثّق مباشرةً.</p>
+            </div>
+          </div>
+          <a class="btn primary" href="https://github.com/mosa0114/aura-tv-os/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer" data-i18n="downloadZipBtn">تحميل الحزمة الكاملة (ZIP)</a>
+        </div>
+
+        <div class="command-box">
+          <div class="command-head">
+            <strong data-i18n="psCmdTitle">أمر التشغيل والتحديث بضغطة زر (Windows PowerShell)</strong>
+            <button id="copyCmdBtn" class="btn secondary small" type="button" data-i18n="copyBtn">نسخ الأمر</button>
+          </div>
+          <pre id="oneClickCmd" class="console" dir="ltr">git clone https://github.com/mosa0114/aura-tv-os.git "$env:USERPROFILE\Downloads\aura-tv-os" 2>$null; Set-Location "$env:USERPROFILE\Downloads\aura-tv-os"; git pull --ff-only; .\Start-AuraTV-Studio.bat</pre>
+        </div>
+
+        <div class="apk-section">
+          <div class="card-head compact-head">
+            <h3 class="subhead no-top" data-i18n="directApksTitle">روابط التحميل المباشرة والمثبّتة ببصمة SHA-256 + شهادة التوقيع</h3>
+            <a class="btn secondary small" href="https://github.com/mosa0114/aura-tv-os/actions" target="_blank" rel="noopener noreferrer" data-i18n="ciApkBtn">أحدث بناء AuraTV Launcher APK (CI)</a>
+          </div>
+          <div id="catalogGrid" class="catalog-grid"></div>
+        </div>
+      </section>
+
+      <!-- 3. Full Phone Screen Mirroring (iPhone + Android — All Cases) -->
+      <section id="mirroring" class="card">
+        <div class="card-head">
+          <div class="step-title">
+            <span class="step-num">3</span>
+            <div>
+              <h2 data-i18n="mirrorHubTitle">عرض شاشة الهاتف بالكامل على التلفاز (iPhone و Android — كل الحالات)</h2>
+              <p class="card-sub" data-i18n="mirrorHubSub">يدعم عكس الشاشة الكامل مع الصوت بدون إعلانات أو اشتراكات عبر مصادر مفتوحة بالكامل على شبكتك المنزلية.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mirror-guides">
+          <div class="mirror-card ios-card">
+            <div class="mirror-card-head">
+              <span class="os-badge ios">iPhone · iPad · Mac</span>
+              <strong data-i18n="iosMirrorTitle">عكس شاشة الآيفون كاملة بالصوت (AirPlay)</strong>
+            </div>
+            <ol class="mirror-steps">
+              <li data-i18n="iosStep1">مع النسخة القياسية والمتوسطة يُثبّت تلقائياً <strong>CastBay v1.15.1</strong> (Android 6+)، ومع الأقل فئة يُثبّت <strong>LiteCast v0.3.7</strong> (Android 5.0+).</li>
+              <li data-i18n="iosStep2">لا تحتاج أي تطبيق على الآيفون: اسحب <strong>مركز التحكم (Control Center)</strong> ← اضغط <strong>انعكاس الشاشة (Screen Mirroring)</strong>.</li>
+              <li data-i18n="iosStep3">اختر اسم تلفازك وستنعكس شاشة الآيفون بالكامل مع الصوت بدقة عالية فوراً.</li>
+            </ol>
+          </div>
+
+          <div class="mirror-card android-card">
+            <div class="mirror-card-head">
+              <span class="os-badge android">Android · كل الحالات</span>
+              <strong data-i18n="andMirrorTitle">عكس شاشة الأندرويد كاملة بالصوت (Cast / Miracast / DLNA)</strong>
+            </div>
+            <ol class="mirror-steps">
+              <li data-i18n="andStep1"><strong>Android TV / Google TV:</strong> المنصة تحمي وتفعّل <code>Chromecast built-in</code> تلقائياً — افتح <strong>بث الشاشة (Cast / Smart View / Google Home)</strong> من هاتفك مباشرة.</li>
+              <li data-i18n="andStep2"><strong>تلفازات AOSP بـ Miracast:</strong> اختصار <strong>عكس شاشة الهاتف</strong> مدمج داخل مركز التحكم في اللانشر لفتح المستقبل بضغطة ريموت.</li>
+              <li data-i18n="andStep3"><strong>أي تلفاز آخر + نقل الملفات:</strong> بث الفيديو DLNA جاهز في CastBay/LiteCast، ومع النسخة القياسية يتوفر <strong>LocalSend</strong> لنقل الصور والفيديو من الهاتف للتلفاز فوراً.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>AuraTV OS Suite v4.0 · Open-Source &amp; Rootless · 100% Offline TV Launcher</span>
+      <a href="https://github.com/mosa0114/aura-tv-os" target="_blank" rel="noopener noreferrer">github.com/mosa0114/aura-tv-os</a>
+    </footer>
+  </div>
+
+  <!-- Settings & Live Auto/Manual Updates Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="card-head compact-head">
+        <h3 data-i18n="updModalTitle">إعدادات المنصة والتحديثات (تلقائي ويدوي)</h3>
+        <button id="closeSettingsBtn" class="btn ghost small" type="button" data-i18n="closeBtn">إغلاق</button>
+      </div>
+      <div class="settings-stack">
+        <label class="toggle-row">
+          <input id="autoCheckToggle" type="checkbox" checked />
+          <div>
+            <strong data-i18n="autoCheckTitle">فحص التحديثات تلقائياً عند فتح المنصة</strong>
+            <span class="card-sub" data-i18n="autoCheckDesc">يتحقق مباشرة من GitHub API ويعرض أحدث إصدار ورقم commit تلقائياً.</span>
+          </div>
+        </label>
+        <div id="updateStatusBox" class="probe-summary"></div>
+        <div class="row">
+          <button id="manualCheckBtn" class="btn primary" type="button" data-i18n="manualCheckBtn">فحص التحديثات يدوياً الآن</button>
+          <a class="btn secondary" href="https://github.com/mosa0114/aura-tv-os/commits/main" target="_blank" rel="noopener noreferrer" data-i18n="changelogBtn">سجل التحديثات (GitHub)</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

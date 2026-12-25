@@ -25,6 +25,7 @@ import io.github.margantcovka.tvlauncher.data.AppFolder
 import io.github.margantcovka.tvlauncher.data.AuraEdition
 import io.github.margantcovka.tvlauncher.data.AuraLanguage
 import io.github.margantcovka.tvlauncher.data.AuraTheme
+import io.github.margantcovka.tvlauncher.data.AuraUpdateMode
 import io.github.margantcovka.tvlauncher.data.Catalog
 import io.github.margantcovka.tvlauncher.data.GridColumns
 import io.github.margantcovka.tvlauncher.data.HdmiPresets
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
     private var homePresses by mutableIntStateOf(0)
     private var theme by mutableStateOf(AuraTheme.MIDNIGHT_GLASS)
     private var edition by mutableStateOf(AuraEdition.MEDIUM)
+    private var updateMode by mutableStateOf(AuraUpdateMode.AUTO_ON_SYNC)
     private var language by mutableStateOf(AuraLanguage.SYSTEM)
     private var columns by mutableIntStateOf(5)
     private var hasPin by mutableStateOf(false)
@@ -110,6 +112,7 @@ class MainActivity : ComponentActivity() {
         repository = LauncherRepository(this, spec)
         launcher = Launcher(this)
         theme = repository.prefs.theme()
+        updateMode = repository.prefs.updateMode()
         language = repository.prefs.language()
         hasPin = repository.prefs.hasPin()
         isHome = intent?.hasCategory(Intent.CATEGORY_HOME) == true
@@ -136,6 +139,7 @@ class MainActivity : ComponentActivity() {
                             language = language,
                             columns = columns,
                             hasPin = hasPin,
+                            updateMode = updateMode,
                             ram = ramSnapshot,
                             shortcuts = shortcuts,
                             phoneMirrorIntent = phoneMirrorIntent,
@@ -167,6 +171,14 @@ class MainActivity : ComponentActivity() {
                             onConfigurePin = {
                                 pinError = null
                                 pinPromptMode = if (hasPin) PinPromptMode.VERIFY_CLEAR_PIN else PinPromptMode.SET_NEW
+                            },
+                            onCycleUpdateMode = {
+                                val nextUpd = updateMode.next()
+                                repository.prefs.setUpdateMode(nextUpd)
+                                updateMode = nextUpd
+                            },
+                            onManualUpdateCheck = {
+                                toast(getString(R.string.toast_manual_update_offline))
                             },
                             onOpenAmbientClock = { screen = Screen.AMBIENT_CLOCK },
                             onLaunchShortcut = { intent -> launcher.openIntent(intent) },

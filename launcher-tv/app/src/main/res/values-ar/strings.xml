@@ -51,6 +51,12 @@
     <string name="edition_standard">القياسية (Pro · 5 أعمدة)</string>
     <string name="edition_medium">المتوسطة (Balanced · 5 أعمدة)</string>
     <string name="edition_lite">الأقل فئة (Lite · 4 أعمدة)</string>
+    <string name="settings_update_mode">وضع التحديثات</string>
+    <string name="update_mode_auto">تلقائي عند مزامنة الحاسوب</string>
+    <string name="update_mode_manual">يدوي فقط</string>
+    <string name="settings_manual_update">فحص / تحديث يدوي</string>
+    <string name="launcher_version_tag">v4.0.0 · أوفلاين</string>
+    <string name="toast_manual_update_offline">الإصدار v4.0.0 يعمل أوفلاين 100%. افتح AuraTV Studio أو المنصة على الويب لفحص وتثبيت التحديثات الموقّعة.</string>
     <string name="settings_columns">عدد الأعمدة بالصف</string>
     <string name="columns_value">%1$d تطبيقات بالصف</string>
     <string name="settings_pin_lock">قفل التطبيقات بـ PIN</string>

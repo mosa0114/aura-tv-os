@@ -1,6 +1,6 @@
 {
   "name": "aura-tv-os",
-  "version": "1.0.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "description": "AuraTV OS Suite — Safe, reversible Apple TV-style transformation platform for Android TV / Google TV",

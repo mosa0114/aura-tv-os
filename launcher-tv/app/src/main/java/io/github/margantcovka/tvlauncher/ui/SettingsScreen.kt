@@ -37,6 +37,7 @@ import io.github.margantcovka.tvlauncher.R
 import io.github.margantcovka.tvlauncher.data.AuraEdition
 import io.github.margantcovka.tvlauncher.data.AuraLanguage
 import io.github.margantcovka.tvlauncher.data.AuraTheme
+import io.github.margantcovka.tvlauncher.data.AuraUpdateMode
 import io.github.margantcovka.tvlauncher.data.Catalog
 import io.github.margantcovka.tvlauncher.data.LauncherTile
 import io.github.margantcovka.tvlauncher.data.ResolvedShortcut
@@ -53,6 +54,8 @@ private sealed interface ControlItem {
     data object LanguageRow : ControlItem
     data object ColumnsRow : ControlItem
     data object PinLockRow : ControlItem
+    data object UpdateModeRow : ControlItem
+    data object ManualUpdateRow : ControlItem
     data class ShortcutRow(val shortcut: ResolvedShortcut) : ControlItem
     data object PhoneMirrorRow : ControlItem
     data object PhoneShareRow : ControlItem
@@ -71,6 +74,7 @@ fun SettingsScreen(
     language: AuraLanguage,
     columns: Int,
     hasPin: Boolean,
+    updateMode: AuraUpdateMode,
     ram: RamSnapshot,
     shortcuts: List<ResolvedShortcut>,
     phoneMirrorIntent: Intent?,
@@ -80,6 +84,8 @@ fun SettingsScreen(
     onCycleLanguage: () -> Unit,
     onCycleColumns: () -> Unit,
     onConfigurePin: () -> Unit,
+    onCycleUpdateMode: () -> Unit,
+    onManualUpdateCheck: () -> Unit,
     onOpenAmbientClock: () -> Unit,
     onLaunchShortcut: (Intent) -> Unit,
     onEscapeHatch: () -> Unit,
@@ -96,6 +102,8 @@ fun SettingsScreen(
         add(ControlItem.LanguageRow)
         add(ControlItem.ColumnsRow)
         add(ControlItem.PinLockRow)
+        add(ControlItem.UpdateModeRow)
+        add(ControlItem.ManualUpdateRow)
 
         add(ControlItem.Header(stringResource(R.string.settings_shortcuts)))
         if (phoneMirrorIntent != null) add(ControlItem.PhoneMirrorRow)
@@ -153,6 +161,8 @@ fun SettingsScreen(
                     ControlItem.LanguageRow -> "lang"
                     ControlItem.ColumnsRow -> "cols"
                     ControlItem.PinLockRow -> "pin"
+                    ControlItem.UpdateModeRow -> "upd_mode"
+                    ControlItem.ManualUpdateRow -> "upd_manual"
                     is ControlItem.ShortcutRow -> "sc:${item.shortcut.kind.name}"
                     ControlItem.PhoneMirrorRow -> "phonemirror"
                     ControlItem.PhoneShareRow -> "phoneshare"
@@ -231,6 +241,25 @@ fun SettingsScreen(
                         value = stringResource(if (hasPin) R.string.pin_status_set else R.string.pin_status_off),
                         dimValue = !hasPin,
                         onClick = onConfigurePin,
+                        modifier = focusModifier,
+                    )
+                    ControlItem.UpdateModeRow -> ValueRow(
+                        title = stringResource(R.string.settings_update_mode),
+                        value = stringResource(
+                            when (updateMode) {
+                                AuraUpdateMode.AUTO_ON_SYNC -> R.string.update_mode_auto
+                                AuraUpdateMode.MANUAL -> R.string.update_mode_manual
+                            },
+                        ),
+                        dimValue = false,
+                        onClick = onCycleUpdateMode,
+                        modifier = focusModifier,
+                    )
+                    ControlItem.ManualUpdateRow -> ValueRow(
+                        title = stringResource(R.string.settings_manual_update),
+                        value = stringResource(R.string.launcher_version_tag),
+                        dimValue = false,
+                        onClick = onManualUpdateCheck,
                         modifier = focusModifier,
                     )
                     ControlItem.AmbientClockRow -> FocusRow(

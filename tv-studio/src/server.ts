@@ -23,6 +23,13 @@ import {
   assertValidEdition,
   resolveEditionPlan,
 } from '../../tv-engine/src/editions/editions.js';
+import {
+  applySafeFastForwardUpdate,
+  checkForUpdates,
+  loadUpdateSettings,
+  readLocalVersionAndSha,
+  saveUpdateSettings,
+} from '../../tv-engine/src/updates/updater.js';
 import { readAccessAudit, readTvVitals } from '../../tv-engine/src/probe/vitals.js';
 import { executeRestore } from '../../tv-engine/src/safety/baseline-store.js';
 import {
@@ -52,6 +59,7 @@ const TOOLS_DIR = path.join(REPO_ROOT, '.tools');
 const BACKUPS_DIR = path.join(REPO_ROOT, 'backups');
 const CACHE_DIR = path.join(REPO_ROOT, '.cache', 'apks');
 const REMOTE_CERTS_DIR = path.join(REPO_ROOT, '.cache', 'remote-certs');
+const UPDATE_SETTINGS_PATH = path.join(REPO_ROOT, '.cache', 'update-settings.json');
 
 export interface StudioHandle {
   host: '127.0.0.1';
@@ -138,6 +146,60 @@ export function createStudioServer() {
 
   app.get('/api/editions', (_req, res) => {
     res.json({ editions: AURA_EDITIONS });
+  });
+
+  app.get('/api/updates/settings', async (_req, res) => {
+    try {
+      const [settings, local] = await Promise.all([
+        loadUpdateSettings(UPDATE_SETTINGS_PATH),
+        readLocalVersionAndSha(REPO_ROOT),
+      ]);
+      res.json({ settings, currentVersion: local.version, localSha: local.sha });
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/updates/settings', async (req, res) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const patch: { autoCheckOnStartup?: boolean; autoApplySafeUpdates?: boolean } = {};
+      if (typeof body.autoCheckOnStartup === 'boolean') patch.autoCheckOnStartup = body.autoCheckOnStartup;
+      if (typeof body.autoApplySafeUpdates === 'boolean') patch.autoApplySafeUpdates = body.autoApplySafeUpdates;
+      const settings = await saveUpdateSettings(UPDATE_SETTINGS_PATH, patch);
+      pushLog(
+        `Update settings saved: autoCheck=${settings.autoCheckOnStartup}, autoApply=${settings.autoApplySafeUpdates}`,
+      );
+      res.json({ settings });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/updates/check', async (_req, res) => {
+    try {
+      const result = await checkForUpdates(REPO_ROOT, UPDATE_SETTINGS_PATH);
+      pushLog(
+        result.updateAvailable
+          ? `[UPDATE] New version available on GitHub (${result.localSha} -> ${result.remoteSha}): ${result.remoteMessage}`
+          : `[UPDATE] Up to date (${result.currentVersion} @ ${result.localSha}).`,
+      );
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/updates/apply', async (_req, res) => {
+    await withMutationLock('update', res, async () => {
+      try {
+        const result = await applySafeFastForwardUpdate(REPO_ROOT);
+        pushLog(`[UPDATE] ${result.message}`);
+        res.json(result);
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message });
+      }
+    });
   });
 
   app.get('/api/logs', (_req, res) => {
