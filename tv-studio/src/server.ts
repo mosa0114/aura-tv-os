@@ -15,6 +15,7 @@ import { loadCatalogManifest } from '../../tv-engine/src/catalog/apk-verifier.js
 import { probeDevice } from '../../tv-engine/src/probe/tv-probe.js';
 import { executeRestore } from '../../tv-engine/src/safety/baseline-store.js';
 import {
+  assertValidTier,
   runTransform,
   verifyPostReboot,
   type SpeedTier,
@@ -38,6 +39,20 @@ export function createStudioServer() {
   const app: Express = express();
   const token = generateSessionToken();
   let boundPort = 4177;
+  let activeMutationOp: string | null = null;
+
+  async function withMutationLock<T>(opName: string, res: express.Response, fn: () => Promise<T>): Promise<void> {
+    if (activeMutationOp) {
+      res.status(409).json({ error: `Another ADB operation is already in progress (${activeMutationOp}). Please wait.` });
+      return;
+    }
+    activeMutationOp = opName;
+    try {
+      await fn();
+    } finally {
+      activeMutationOp = null;
+    }
+  }
 
   const logHistory: string[] = [];
   const pushLog = (line: string) => {
@@ -57,6 +72,10 @@ export function createStudioServer() {
     }
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'",
+    );
     next();
   });
   app.use(express.static(PUBLIC_DIR));
@@ -94,19 +113,21 @@ export function createStudioServer() {
   });
 
   app.post('/api/pair', async (req, res) => {
-    try {
-      const { pairTarget, pairCode } = req.body as { pairTarget?: string; pairCode?: string };
-      if (!pairTarget || !pairCode) {
-        res.status(400).json({ error: 'pairTarget and pairCode are required' });
-        return;
+    await withMutationLock('pair', res, async () => {
+      try {
+        const { pairTarget, pairCode } = req.body as { pairTarget?: string; pairCode?: string };
+        if (!pairTarget || !pairCode) {
+          res.status(400).json({ error: 'pairTarget and pairCode are required' });
+          return;
+        }
+        const adbPath = await bootstrapAdb(TOOLS_DIR);
+        const connected = await pairAndConnectWireless(new ExecAdbRunner(adbPath), pairTarget.trim(), pairCode.trim());
+        pushLog(`Paired & connected to ${connected}`);
+        res.json({ target: connected });
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message });
       }
-      const adbPath = await bootstrapAdb(TOOLS_DIR);
-      const connected = await pairAndConnectWireless(new ExecAdbRunner(adbPath), pairTarget.trim(), pairCode.trim());
-      pushLog(`Paired & connected to ${connected}`);
-      res.json({ target: connected });
-    } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
-    }
+    });
   });
 
   app.post('/api/probe', async (req, res) => {
@@ -127,99 +148,106 @@ export function createStudioServer() {
   });
 
   app.post('/api/transform', async (req, res) => {
-    try {
-      const { target, tier, launcherId, extraAppIds, moderateOptInPackages, dryRun } = req.body as {
-        target?: string;
-        tier?: SpeedTier;
-        launcherId?: string;
-        extraAppIds?: string[];
-        moderateOptInPackages?: string[];
-        dryRun?: boolean;
-      };
-      if (!target) {
-        res.status(400).json({ error: 'target IP[:port] is required' });
-        return;
-      }
-      const catalog = await loadCatalogManifest();
-      const launcherEntry = launcherId
-        ? catalog.find((e) => e.id === launcherId && e.kind === 'launcher')
-        : catalog.find((e) => e.kind === 'launcher' && e.defaultSelected);
-      if (!launcherEntry) {
-        res.status(400).json({ error: `Launcher not found in pinned catalog: ${launcherId ?? 'default'}` });
-        return;
-      }
-      const extraIds = new Set(Array.isArray(extraAppIds) ? extraAppIds : []);
-      const extraApps = catalog.filter((e) => e.kind === 'app' && extraIds.has(e.id));
+    await withMutationLock('transform', res, async () => {
+      try {
+        const { target, tier, launcherId, extraAppIds, moderateOptInPackages, dryRun } = req.body as {
+          target?: string;
+          tier?: SpeedTier;
+          launcherId?: string;
+          extraAppIds?: string[];
+          moderateOptInPackages?: string[];
+          dryRun?: boolean;
+        };
+        if (!target) {
+          res.status(400).json({ error: 'target IP[:port] is required' });
+          return;
+        }
+        const validatedTier = assertValidTier(tier ?? 'balanced');
+        const catalog = await loadCatalogManifest();
+        const launcherEntry = launcherId
+          ? catalog.find((e) => e.id === launcherId && e.kind === 'launcher')
+          : catalog.find((e) => e.kind === 'launcher' && e.defaultSelected);
+        if (!launcherEntry) {
+          res.status(400).json({ error: `Launcher not found in pinned catalog: ${launcherId ?? 'default'}` });
+          return;
+        }
+        const extraIds = new Set(Array.isArray(extraAppIds) ? extraAppIds : []);
+        const extraApps = catalog.filter((e) => e.kind === 'app' && extraIds.has(e.id));
 
-      const adbPath = await bootstrapAdb(TOOLS_DIR);
-      const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
-      const result = await runTransform(new ExecAdbRunner(adbPath, serial), {
-        tier: tier ?? 'balanced',
-        launcherEntry,
-        extraApps,
-        moderateOptInPackages: Array.isArray(moderateOptInPackages) ? moderateOptInPackages : [],
-        dryRun: Boolean(dryRun),
-        backupsRoot: BACKUPS_DIR,
-        cacheDir: CACHE_DIR,
-        onLog: pushLog,
-      });
-      res.json(result);
-    } catch (err) {
-      pushLog(`[ERROR] ${(err as Error).message}`);
-      res.status(400).json({ error: (err as Error).message });
-    }
+        const adbPath = await bootstrapAdb(TOOLS_DIR);
+        const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
+        const result = await runTransform(new ExecAdbRunner(adbPath, serial), {
+          tier: validatedTier,
+          launcherEntry,
+          extraApps,
+          moderateOptInPackages: Array.isArray(moderateOptInPackages) ? moderateOptInPackages : [],
+          dryRun: Boolean(dryRun),
+          backupsRoot: BACKUPS_DIR,
+          cacheDir: CACHE_DIR,
+          onLog: pushLog,
+        });
+        res.json(result);
+      } catch (err) {
+        pushLog(`[ERROR] ${(err as Error).message}`);
+        res.status(400).json({ error: (err as Error).message });
+      }
+    });
   });
 
   app.post('/api/verify-reboot', async (req, res) => {
-    try {
-      const { target, launcherPackageName, deviceId } = req.body as {
-        target?: string;
-        launcherPackageName?: string;
-        deviceId?: string;
-      };
-      if (!target || !launcherPackageName || !deviceId) {
-        res.status(400).json({ error: 'target, launcherPackageName, and deviceId are required' });
-        return;
+    await withMutationLock('verify-reboot', res, async () => {
+      try {
+        const { target, launcherPackageName, deviceId } = req.body as {
+          target?: string;
+          launcherPackageName?: string;
+          deviceId?: string;
+        };
+        if (!target || !launcherPackageName || !deviceId) {
+          res.status(400).json({ error: 'target, launcherPackageName, and deviceId are required' });
+          return;
+        }
+        const adbPath = await bootstrapAdb(TOOLS_DIR);
+        const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
+        const out = await verifyPostReboot(
+          new ExecAdbRunner(adbPath, serial),
+          launcherPackageName,
+          BACKUPS_DIR,
+          deviceId,
+          pushLog,
+        );
+        res.json(out);
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message });
       }
-      const adbPath = await bootstrapAdb(TOOLS_DIR);
-      const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
-      const out = await verifyPostReboot(
-        new ExecAdbRunner(adbPath, serial),
-        launcherPackageName,
-        BACKUPS_DIR,
-        deviceId,
-        pushLog,
-      );
-      res.json(out);
-    } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
-    }
+    });
   });
 
   app.post('/api/restore', async (req, res) => {
-    try {
-      const { target, deviceId, dryRun } = req.body as {
-        target?: string;
-        deviceId?: string;
-        dryRun?: boolean;
-      };
-      if (!target || !deviceId) {
-        res.status(400).json({ error: 'target and deviceId are required' });
-        return;
+    await withMutationLock('restore', res, async () => {
+      try {
+        const { target, deviceId, dryRun } = req.body as {
+          target?: string;
+          deviceId?: string;
+          dryRun?: boolean;
+        };
+        if (!target || !deviceId) {
+          res.status(400).json({ error: 'target and deviceId are required' });
+          return;
+        }
+        const adbPath = await bootstrapAdb(TOOLS_DIR);
+        const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
+        const out = await executeRestore(
+          new ExecAdbRunner(adbPath, serial),
+          BACKUPS_DIR,
+          deviceId,
+          Boolean(dryRun),
+          pushLog,
+        );
+        res.json(out);
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message });
       }
-      const adbPath = await bootstrapAdb(TOOLS_DIR);
-      const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
-      const out = await executeRestore(
-        new ExecAdbRunner(adbPath, serial),
-        BACKUPS_DIR,
-        deviceId,
-        Boolean(dryRun),
-        pushLog,
-      );
-      res.json(out);
-    } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
-    }
+    });
   });
 
   const start = (port = 4177): Promise<StudioHandle> =>

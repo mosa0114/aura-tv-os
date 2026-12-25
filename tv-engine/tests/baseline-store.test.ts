@@ -121,4 +121,27 @@ describe('immutable baseline and WAL changelog', () => {
     expect(live.restored).toBe(true);
     expect(ran).toContain('pm enable com.google.android.feedback');
   });
+
+  it('tolerates truncated JSONL line, restores baseline animation scales after multi-run, and blocks unsafe WAL commands (C5, I4)', async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'auratv-corrupt-'));
+    await ensureImmutableBaseline(tmp, makeProbe({ deviceId: 'SER888', animationScales: { window: 1, transition: 1, animator: 1 } }));
+    const walPath = path.join(tmp, 'SER888', 'changelog.jsonl');
+    await fs.appendFile(
+      walPath,
+      [
+        JSON.stringify({ timestamp: 't1', op: 's1', forwardCmd: '', undoCmd: 'settings put global window_animation_scale 1', status: 'applied' }),
+        JSON.stringify({ timestamp: 't2', op: 's2', forwardCmd: '', undoCmd: 'settings put global window_animation_scale 0.5', status: 'applied' }),
+        JSON.stringify({ timestamp: 't3', op: 'evil', forwardCmd: '', undoCmd: 'pm enable com.foo; rm -rf /data', status: 'pending' }),
+        '{"timestamp":"t4","op":"truncated-crash',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+
+    const cmds = await buildRestoreCommands(tmp, 'SER888');
+    // Must not throw on truncated line, must drop injected command, and must ONLY emit baseline scale 1 (not 0.5)
+    expect(cmds.some((c) => c.includes('rm -rf'))).toBe(false);
+    expect(cmds.filter((c) => c.startsWith('settings put global window_animation_scale'))).toEqual([
+      'settings put global window_animation_scale 1',
+    ]);
+  });
 });

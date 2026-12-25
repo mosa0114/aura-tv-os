@@ -84,7 +84,8 @@ function makeDeviceShell(opts: {
         const active = keyeventSent
           ? opts.homeAfterKeyevent ?? 'com.example.launcher/.MainActivity'
           : 'com.example.launcher/.MainActivity';
-        return { stdout: `mResumedActivity: ActivityRecord{u0 ${active}}\n`, stderr: '', exitCode: 0 };
+        // Realistic AOSP format with trailing task id "t42" and Android 12+ "ResumedActivity:"
+        return { stdout: `  mResumedActivity: ActivityRecord{abc123 u0 ${active} t42}\n`, stderr: '', exitCode: 0 };
       }
       return { stdout: '', stderr: '', exitCode: 0 };
     },
@@ -107,6 +108,7 @@ describe('transform-engine safety and optimization invariants', () => {
       backupsRoot: tmp,
       cacheDir: path.join(tmp, 'cache'),
       resolveApk: async () => path.join(tmp, 'fake.apk'),
+      sleep: async () => {},
     });
 
     expect(res.homeVerified).toBe(false);
@@ -177,11 +179,65 @@ describe('transform-engine safety and optimization invariants', () => {
       backupsRoot: tmp,
       cacheDir: path.join(tmp, 'cache'),
       resolveApk: async () => path.join(tmp, 'fake.apk'),
+      sleep: async () => {},
     });
 
-    const check = await verifyPostReboot(runner, 'com.example.launcher', tmp, 'TV001');
+    const check = await verifyPostReboot(runner, 'com.example.launcher', tmp, 'TV001', undefined, async () => {});
     expect(check.ok).toBe(false);
     expect(check.rolledBack).toBe(true);
     expect(cmds).toContain('pm enable com.google.android.apps.tv.launcherx');
+  });
+
+  it('passes HOME verification on realistic AOSP dumpsys output with trailing t42 task ID without grep pipe (C2, I2)', async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'auratv-aosp-'));
+    const { runner, cmds } = makeDeviceShell({
+      homeAfterKeyevent: 'com.example.launcher/.MainActivity',
+    });
+
+    const res = await runTransform(runner, {
+      tier: 'balanced',
+      launcherEntry: sampleLauncherEntry,
+      extraApps: [],
+      moderateOptInPackages: [],
+      dryRun: false,
+      backupsRoot: tmp,
+      cacheDir: path.join(tmp, 'cache'),
+      resolveApk: async () => path.join(tmp, 'fake.apk'),
+      sleep: async () => {},
+    });
+
+    expect(res.homeVerified).toBe(true);
+    expect(res.rolledBack).toBe(false);
+    expect(cmds.some((c) => c.includes('| grep'))).toBe(false);
+    expect(cmds.some((c) => c.includes('am start -W -n'))).toBe(true);
+  });
+
+  it('rejects invalid tier typos like "lite" and shell metacharacters in homeActivity (C5, I6)', async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'auratv-val-'));
+    const { runner } = makeDeviceShell({});
+
+    await expect(
+      runTransform(runner, {
+        tier: 'lite' as any,
+        launcherEntry: sampleLauncherEntry,
+        extraApps: [],
+        moderateOptInPackages: [],
+        dryRun: true,
+        backupsRoot: tmp,
+        cacheDir: path.join(tmp, 'cache'),
+      }),
+    ).rejects.toThrow(/invalid tier/i);
+
+    await expect(
+      runTransform(runner, {
+        tier: 'balanced',
+        launcherEntry: { ...sampleLauncherEntry, homeActivity: 'com.example.launcher/.Main; id' },
+        extraApps: [],
+        moderateOptInPackages: [],
+        dryRun: true,
+        backupsRoot: tmp,
+        cacheDir: path.join(tmp, 'cache'),
+      }),
+    ).rejects.toThrow(/invalid homeActivity/i);
   });
 });

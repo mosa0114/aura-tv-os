@@ -65,4 +65,16 @@ describe('tv-probe read-only inspection', () => {
 
     await expect(probeDevice(mockRunner)).rejects.toThrow(/device identifier/i);
   });
+
+  it('throws if pm list packages -e fails or returns empty so incomplete probes never poison baseline.json (I5)', async () => {
+    const mockRunner = {
+      exec: async () => ({ stdout: '', stderr: '', exitCode: 0 }),
+      shell: async (cmd: string) => {
+        if (cmd === 'getprop ro.serialno') return { stdout: 'REALSER01\n', stderr: '', exitCode: 0 };
+        if (cmd === 'pm list packages -e') return { stdout: '', stderr: 'device offline', exitCode: 1 };
+        return { stdout: '', stderr: '', exitCode: 0 };
+      },
+    };
+    await expect(probeDevice(mockRunner)).rejects.toThrow(/package list/i);
+  });
 });

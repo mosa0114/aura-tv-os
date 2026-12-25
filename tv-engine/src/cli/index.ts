@@ -5,7 +5,11 @@ import { connectDevice, pairAndConnectWireless, scanLanPort5555 } from '../adb/d
 import { loadCatalogManifest } from '../catalog/apk-verifier.js';
 import { probeDevice } from '../probe/tv-probe.js';
 import { executeRestore } from '../safety/baseline-store.js';
-import { runTransform, verifyPostReboot, type SpeedTier } from '../optimizer/transform-engine.js';
+import {
+  assertValidTier,
+  runTransform,
+  verifyPostReboot,
+} from '../optimizer/transform-engine.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const TOOLS_DIR = path.join(REPO_ROOT, '.tools');
@@ -69,7 +73,7 @@ Usage:
   }
 
   if (cmd === 'transform') {
-    const tier = (getArg(args, '--tier') ?? 'balanced') as SpeedTier;
+    const tier = assertValidTier(getArg(args, '--tier') ?? 'balanced');
     const dryRun = hasFlag(args, '--dry-run');
     const launcherId = getArg(args, '--launcher');
     const extraIds = (getArg(args, '--apps') ?? '').split(',').map((s) => s.trim()).filter(Boolean);

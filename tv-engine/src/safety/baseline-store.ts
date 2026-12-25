@@ -157,6 +157,13 @@ export async function markActionStatus(
   }
 }
 
+const ALLOWED_RESTORE_ENABLE = /^pm enable [a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/;
+const ALLOWED_RESTORE_SCALE = /^settings put global (window_animation_scale|transition_animation_scale|animator_duration_scale) \d+(\.\d+)?$/;
+
+function isSafeRestoreCommand(cmd: string): boolean {
+  return ALLOWED_RESTORE_ENABLE.test(cmd) || ALLOWED_RESTORE_SCALE.test(cmd);
+}
+
 export async function readChangelog(
   backupsRoot: string,
   deviceId: string,
@@ -164,11 +171,17 @@ export async function readChangelog(
   const walPath = path.join(getDeviceBackupDir(backupsRoot, deviceId), 'changelog.jsonl');
   try {
     const raw = await fs.readFile(walPath, 'utf8');
-    return raw
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .map((l) => JSON.parse(l) as ChangelogEntry);
+    const entries: ChangelogEntry[] = [];
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        entries.push(JSON.parse(trimmed) as ChangelogEntry);
+      } catch {
+        // Ignore torn/truncated JSONL line left by a mid-write crash so restore still succeeds
+      }
+    }
+    return entries;
   } catch (err: unknown) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw err;
@@ -188,34 +201,36 @@ export async function buildRestoreCommands(
 
   const ordered: string[] = [];
   const seen = new Set<string>();
-  const pushUnique = (cmd: string) => {
+  const pushSafeUnique = (cmd: string) => {
     const trimmed = cmd.trim();
-    if (!trimmed || seen.has(trimmed)) return;
+    if (!trimmed || seen.has(trimmed) || !isSafeRestoreCommand(trimmed)) return;
     seen.add(trimmed);
     ordered.push(trimmed);
   };
 
   // Priority 1: Re-enable stock launcher & setupwraith FIRST so TV always regains HOME immediately
   if (baseline?.stockLauncher) {
-    pushUnique(`pm enable ${baseline.stockLauncher}`);
+    pushSafeUnique(`pm enable ${baseline.stockLauncher}`);
   }
   if (baseline?.hasSetupWraith && baseline.setupWraithEnabled) {
-    pushUnique(`pm enable ${GOOGLE_TV_SETUPWRAITH}`);
+    pushSafeUnique(`pm enable ${GOOGLE_TV_SETUPWRAITH}`);
   }
 
-  // Priority 2: Replay every WAL undo command in reverse order (covers crashed/pending ops too!)
+  // Priority 2: Replay every validated WAL undo command in reverse order (skip animation scales when baseline exists)
   for (let i = changelog.length - 1; i >= 0; i--) {
     const entry = changelog[i];
-    if (entry.undoCmd) {
-      pushUnique(entry.undoCmd);
+    if (!entry.undoCmd) continue;
+    if (baseline && ALLOWED_RESTORE_SCALE.test(entry.undoCmd.trim())) {
+      continue;
     }
+    pushSafeUnique(entry.undoCmd);
   }
 
-  // Priority 3: Restore baseline animation scales explicitly
+  // Priority 3: Restore exact immutable baseline animation scales last
   if (baseline) {
-    pushUnique(`settings put global window_animation_scale ${baseline.animationScales.window}`);
-    pushUnique(`settings put global transition_animation_scale ${baseline.animationScales.transition}`);
-    pushUnique(`settings put global animator_duration_scale ${baseline.animationScales.animator}`);
+    pushSafeUnique(`settings put global window_animation_scale ${baseline.animationScales.window}`);
+    pushSafeUnique(`settings put global transition_animation_scale ${baseline.animationScales.transition}`);
+    pushSafeUnique(`settings put global animator_duration_scale ${baseline.animationScales.animator}`);
   }
 
   return ordered;

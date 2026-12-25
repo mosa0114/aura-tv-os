@@ -12,6 +12,8 @@ export interface MdnsEndpoint {
 }
 
 const IPV4_REGEX = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+const SAFE_HOST_REGEX = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
+const PAIR_CODE_REGEX = /^\d{4,8}$/;
 
 export function isIpv4(host: string): boolean {
   if (!IPV4_REGEX.test(host)) return false;
@@ -21,15 +23,57 @@ export function isIpv4(host: string): boolean {
   });
 }
 
+export function validateAdbTarget(raw: string, requirePort = false): string {
+  const target = raw.trim();
+  if (!target || target.startsWith('-')) {
+    throw new Error(`Invalid ADB target "${raw}"`);
+  }
+  const colonIdx = target.lastIndexOf(':');
+  let host = target;
+  let port = 5555;
+  if (colonIdx >= 0) {
+    host = target.slice(0, colonIdx);
+    const portStr = target.slice(colonIdx + 1);
+    if (!/^\d{1,5}$/.test(portStr)) {
+      throw new Error(`Invalid ADB port in target "${raw}"`);
+    }
+    port = Number(portStr);
+    if (port < 1 || port > 65535) {
+      throw new Error(`Invalid ADB port range in target "${raw}"`);
+    }
+  } else if (requirePort) {
+    throw new Error(`Invalid ADB pairing target "${raw}": explicit host:port is required`);
+  }
+
+  if (!host || host.startsWith('-') || (!isIpv4(host) && !SAFE_HOST_REGEX.test(host))) {
+    throw new Error(`Invalid ADB host in target "${raw}"`);
+  }
+  return `${host}:${port}`;
+}
+
+export function validatePairCode(raw: string): string {
+  const code = raw.trim();
+  if (!PAIR_CODE_REGEX.test(code)) {
+    throw new Error(`Invalid wireless pairing code "${raw}" (expected 4-8 digits)`);
+  }
+  return code;
+}
+
 export function parseMdnsServices(output: string): MdnsEndpoint[] {
   const results: MdnsEndpoint[] = [];
   for (const rawLine of output.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith('List of')) continue;
-    const parts = line.split(/\s+/);
+    // ADB 34+ OpenScreen uses tab-delimited columns where service names can contain spaces
+    const tabParts = line.split(/\t+/).map((p) => p.trim()).filter(Boolean);
+    const parts = tabParts.length >= 3 ? tabParts : line.split(/\s+/);
     if (parts.length < 3) continue;
-    const [serviceName, serviceType, addr] = parts;
-    if (serviceType !== '_adb-tls-connect._tcp' && serviceType !== '_adb-tls-pairing._tcp') {
+
+    const serviceName = parts[0];
+    const rawType = parts[1].replace(/\.local\.?$/i, '').replace(/\.$/, '');
+    const addr = parts[2];
+
+    if (rawType !== '_adb-tls-connect._tcp' && rawType !== '_adb-tls-pairing._tcp') {
       continue;
     }
     const lastColon = addr.lastIndexOf(':');
@@ -37,7 +81,7 @@ export function parseMdnsServices(output: string): MdnsEndpoint[] {
     const host = addr.slice(0, lastColon).replace(/^\[|\]$/g, '');
     const port = Number(addr.slice(lastColon + 1));
     if (!Number.isInteger(port) || port <= 0 || port > 65535) continue;
-    results.push({ serviceName, serviceType, host, port });
+    results.push({ serviceName, serviceType: rawType, host, port });
   }
   return results;
 }
@@ -59,7 +103,7 @@ export function selectConnectEndpoint(
 }
 
 export async function connectDevice(runner: AdbRunner, target: string): Promise<string> {
-  const normalized = target.includes(':') ? target : `${target}:5555`;
+  const normalized = validateAdbTarget(target, false);
   const res = await runner.exec(['connect', normalized], 15_000);
   const combined = `${res.stdout}\n${res.stderr}`;
   if (res.exitCode !== 0 || /failed|unable|refused|cannot/i.test(combined)) {
@@ -68,33 +112,50 @@ export async function connectDevice(runner: AdbRunner, target: string): Promise<
   return normalized;
 }
 
+export interface PairOptions {
+  maxMdnsAttempts?: number;
+  retryDelayMs?: number;
+}
+
 export async function pairAndConnectWireless(
   runner: AdbRunner,
   pairTarget: string,
   pairCode: string,
+  options: PairOptions = {},
 ): Promise<string> {
-  const pairHost = pairTarget.split(':')[0];
-  const pairRes = await runner.exec(['pair', pairTarget, pairCode], 20_000);
+  const safeTarget = validateAdbTarget(pairTarget, true);
+  const safeCode = validatePairCode(pairCode);
+  const pairHost = safeTarget.split(':')[0];
+
+  const pairRes = await runner.exec(['pair', safeTarget, safeCode], 20_000);
   const pairOut = `${pairRes.stdout}\n${pairRes.stderr}`;
   if (pairRes.exitCode !== 0 || !/successfully paired/i.test(pairOut)) {
     throw new Error(`ADB wireless pairing failed: ${pairOut.trim()}`);
   }
 
-  const mdnsRes = await runner.exec(['mdns', 'services'], 10_000);
-  if (mdnsRes.exitCode !== 0) {
-    throw new Error(`adb mdns services failed: ${mdnsRes.stderr.trim()}`);
+  const maxAttempts = options.maxMdnsAttempts ?? 5;
+  const retryDelayMs = options.retryDelayMs ?? 1000;
+  let chosen: MdnsEndpoint | null = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const mdnsRes = await runner.exec(['mdns', 'services'], 10_000);
+    if (mdnsRes.exitCode === 0) {
+      const endpoints = parseMdnsServices(mdnsRes.stdout);
+      chosen = selectConnectEndpoint(endpoints, pairHost);
+      if (chosen) break;
+    }
+    if (attempt + 1 < maxAttempts && retryDelayMs > 0) {
+      await new Promise((r) => setTimeout(r, retryDelayMs));
+    }
   }
 
-  const endpoints = parseMdnsServices(mdnsRes.stdout);
-  const chosen = selectConnectEndpoint(endpoints, pairHost);
   if (!chosen) {
     throw new Error(
       'Paired successfully, but no IPv4 _adb-tls-connect._tcp service was discovered via adb mdns services. Enter the Wireless Debugging IP:port shown on your TV manually.',
     );
   }
 
-  const target = `${chosen.host}:${chosen.port}`;
-  return connectDevice(runner, target);
+  return connectDevice(runner, `${chosen.host}:${chosen.port}`);
 }
 
 export interface ConnectedDevice {

@@ -143,36 +143,68 @@ function renderCatalog() {
   }
 }
 
+function makeProbeKv(labelText, valueText, ltr = false) {
+  const box = document.createElement('div');
+  box.className = 'probe-kv';
+  const span = document.createElement('span');
+  span.textContent = labelText;
+  const strong = document.createElement('strong');
+  if (ltr) strong.setAttribute('dir', 'ltr');
+  strong.textContent = valueText;
+  box.append(span, strong);
+  return box;
+}
+
 function renderProbe(report) {
   const card = document.getElementById('probeCard');
   card.classList.remove('hidden');
-  card.innerHTML = `
-    <div class="probe-kv"><span>${lang === 'ar' ? 'الجهاز' : 'Device'}</span><strong>${report.manufacturer} ${report.model}</strong></div>
-    <div class="probe-kv"><span>${lang === 'ar' ? 'المعرّف الثابت' : 'Stable ID'} (${report.serialSource})</span><strong dir="ltr">${report.deviceId}</strong></div>
-    <div class="probe-kv"><span>Android / ABI</span><strong>Android ${report.androidRelease} (API ${report.apiLevel}) · ${report.abi}</strong></div>
-    <div class="probe-kv"><span>RAM</span><strong>${report.ramAvailableMb} MB / ${report.ramTotalMb} MB</strong></div>
-    <div class="probe-kv"><span>${lang === 'ar' ? 'اللانشر الأصلي' : 'Stock Launcher'}</span><strong dir="ltr">${report.stockLauncher || 'None'}</strong></div>
-    <div class="probe-kv"><span>setupwraith</span><strong>${report.hasSetupWraith ? (report.setupWraithEnabled ? 'Detected (Enabled)' : 'Disabled') : 'Not Present'}</strong></div>
-    <div class="probe-kv"><span>${lang === 'ar' ? 'حزم Safe مطابقة' : 'Matched Safe Bloat'}</span><strong>${report.matchedSafePackages.length}</strong></div>
-  `;
+  card.replaceChildren(
+    makeProbeKv(lang === 'ar' ? 'الجهاز' : 'Device', `${report.manufacturer} ${report.model}`),
+    makeProbeKv(`${lang === 'ar' ? 'المعرّف الثابت' : 'Stable ID'} (${report.serialSource})`, String(report.deviceId), true),
+    makeProbeKv('Android / ABI', `Android ${report.androidRelease} (API ${report.apiLevel}) · ${report.abi}`),
+    makeProbeKv('RAM', `${report.ramAvailableMb} MB / ${report.ramTotalMb} MB`),
+    makeProbeKv(lang === 'ar' ? 'اللانشر الأصلي' : 'Stock Launcher', report.stockLauncher || 'None', true),
+    makeProbeKv(
+      'setupwraith',
+      report.hasSetupWraith ? (report.setupWraithEnabled ? 'Detected (Enabled)' : 'Disabled') : 'Not Present',
+    ),
+    makeProbeKv(lang === 'ar' ? 'حزم Safe مطابقة' : 'Matched Safe Bloat', String(report.matchedSafePackages.length)),
+  );
 
   const modList = document.getElementById('moderateList');
-  modList.innerHTML = '';
+  modList.replaceChildren();
   if (report.matchedModeratePackages.length === 0) {
     modList.textContent = lang === 'ar' ? 'لا توجد حزم Moderate مطابقة على هذا الجهاز.' : 'No moderate packages matched on this device.';
   } else {
     for (const m of report.matchedModeratePackages) {
       const row = document.createElement('label');
       row.className = 'mod-item';
-      row.innerHTML = `
-        <input type="checkbox" name="moderatePkg" value="${m.packageName}" />
-        <div>
-          <strong>${lang === 'ar' ? m.labelAr : m.labelEn}</strong> (<code dir="ltr">${m.packageName}</code>)
-          <div class="catalog-note">${lang === 'ar' ? (m.warningAr || '') : (m.warningEn || '')}</div>
-        </div>
-      `;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.name = 'moderatePkg';
+      cb.value = m.packageName;
+
+      const body = document.createElement('div');
+      const strong = document.createElement('strong');
+      strong.textContent = lang === 'ar' ? m.labelAr : m.labelEn;
+      const code = document.createElement('code');
+      code.setAttribute('dir', 'ltr');
+      code.textContent = m.packageName;
+      const note = document.createElement('div');
+      note.className = 'catalog-note';
+      note.textContent = lang === 'ar' ? (m.warningAr || '') : (m.warningEn || '');
+
+      body.append(strong, document.createTextNode(' ('), code, document.createTextNode(')'), note);
+      row.append(cb, body);
       modList.append(row);
     }
+  }
+}
+
+function setBusy(busy) {
+  for (const id of ['scanBtn', 'pairBtn', 'probeBtn', 'dryRunBtn', 'transformBtn', 'verifyRebootBtn', 'restoreBtn']) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = busy;
   }
 }
 
@@ -245,6 +277,7 @@ document.getElementById('probeBtn').addEventListener('click', async () => {
 });
 
 async function runAction(dryRun) {
+  setBusy(true);
   try {
     const vals = selectedValues();
     logLine(`${dryRun ? '[DRY-RUN]' : '[TRANSFORM]'} Running tier=${vals.tier} launcher=${vals.launcherId}...`);
@@ -266,6 +299,8 @@ async function runAction(dryRun) {
     }
   } catch (err) {
     logLine(`[ERROR] ${err.message}`);
+  } finally {
+    setBusy(false);
   }
 }
 

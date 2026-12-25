@@ -27,6 +27,7 @@ export interface TransformOptions {
   cacheDir: string;
   profilesDir?: string;
   resolveApk?: (entry: CatalogEntry, cacheDir: string) => Promise<string>;
+  sleep?: (ms: number) => Promise<void>;
   onLog?: (line: string) => void;
 }
 
@@ -43,14 +44,33 @@ export interface TransformResult {
   securityReminder: string;
 }
 
+const VALID_TIERS: ReadonlySet<string> = new Set(['light', 'balanced', 'max']);
 const VALID_PKG_REGEX = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/;
+const VALID_COMPONENT_REGEX = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+\/[a-zA-Z0-9_.$]+$/;
 const TV_RECOMMENDATIONS_PKG = 'com.google.android.tvrecommendations';
+
+const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export function assertValidTier(tier: unknown): SpeedTier {
+  if (typeof tier !== 'string' || !VALID_TIERS.has(tier)) {
+    throw new Error(`Invalid tier "${String(tier)}" (must be one of: light, balanced, max)`);
+  }
+  return tier as SpeedTier;
+}
 
 function assertPackageName(pkg: string): string {
   if (!VALID_PKG_REGEX.test(pkg)) {
     throw new Error(`Invalid Android package name: "${pkg}"`);
   }
   return pkg;
+}
+
+function assertHomeActivity(component: string | undefined): string | undefined {
+  if (component === undefined) return undefined;
+  if (!VALID_COMPONENT_REGEX.test(component)) {
+    throw new Error(`Invalid homeActivity component: "${component}"`);
+  }
+  return component;
 }
 
 function getAnimationTargets(tier: SpeedTier): { window: string; transition: string; animator: string } {
@@ -61,17 +81,21 @@ function getAnimationTargets(tier: SpeedTier): { window: string; transition: str
   return { window: '0.5', transition: '0.5', animator: '0.5' };
 }
 
-function parseForegroundActivity(dumpsysOutput: string): string {
+export function parseForegroundActivity(dumpsysOutput: string): string {
+  // Explicitly match <package>/<activity> even when followed by AOSP task tokens (e.g., "t42}" or "t42 f}")
   const patterns = [
-    /mResumedActivity:\s+ActivityRecord\{[^}]*\s+([^\s}]+)\}/i,
-    /topResumedActivity=ActivityRecord\{[^}]*\s+([^\s}]+)\}/i,
-    /mCurrentFocus=Window\{[^}]*\s+([^\s}]+)\}/i,
+    /(?:m?ResumedActivity:|topResumedActivity=)\s*ActivityRecord\{[^}]*\s+([a-zA-Z0-9._]+\/[a-zA-Z0-9._$]+)(?:\s|\})/i,
+    /mCurrentFocus=Window\{[^}]*\s+([a-zA-Z0-9._]+\/[a-zA-Z0-9._$]+)(?:\s|\})/i,
   ];
   for (const re of patterns) {
     const m = re.exec(dumpsysOutput);
     if (m?.[1]) return m[1];
   }
   return '';
+}
+
+function isLauncherForeground(activeComponent: string, launcherPkg: string): boolean {
+  return activeComponent.startsWith(`${launcherPkg}/`);
 }
 
 async function queryHomeCandidates(runner: AdbRunner): Promise<string[]> {
@@ -94,11 +118,29 @@ async function queryHomeCandidates(runner: AdbRunner): Promise<string[]> {
 }
 
 async function getForegroundActivity(runner: AdbRunner): Promise<string> {
-  const actRes = await runner.shell('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity"');
+  // Never pipe through shell grep (missing/limited on some stripped AOSP TVs); parse in TypeScript
+  const actRes = await runner.shell('dumpsys activity activities');
   const parsed = parseForegroundActivity(actRes.stdout);
   if (parsed) return parsed;
-  const winRes = await runner.shell('dumpsys window displays | grep -E "mCurrentFocus"');
+  const winRes = await runner.shell('dumpsys window displays');
   return parseForegroundActivity(winRes.stdout);
+}
+
+async function pollForegroundAfterHome(
+  runner: AdbRunner,
+  launcherPkg: string,
+  sleepFn: (ms: number) => Promise<void>,
+): Promise<{ matched: boolean; activeActivity: string }> {
+  await sleepFn(500);
+  let lastActive = '';
+  for (let attempt = 0; attempt < 5; attempt++) {
+    lastActive = await getForegroundActivity(runner);
+    if (isLauncherForeground(lastActive, launcherPkg)) {
+      return { matched: true, activeActivity: lastActive };
+    }
+    if (attempt < 4) await sleepFn(500);
+  }
+  return { matched: false, activeActivity: lastActive };
 }
 
 async function runLoggedDisable(
@@ -124,26 +166,27 @@ export async function runTransform(
   runner: AdbRunner,
   opts: TransformOptions,
 ): Promise<TransformResult> {
+  const tier = assertValidTier(opts.tier);
+  const launcherPkg = assertPackageName(opts.launcherEntry.packageName);
+  const safeHomeActivity = assertHomeActivity(opts.launcherEntry.homeActivity);
   const log = opts.onLog;
   const resolveApk = opts.resolveApk ?? downloadAndVerifyApk;
+  const sleepFn = opts.sleep ?? defaultSleep;
 
   log?.('[1/6] Running read-only probe on TV...');
   const probe = await probeDevice(runner, opts.profilesDir);
 
-  const launcherPkg = assertPackageName(opts.launcherEntry.packageName);
-  const scales = getAnimationTargets(opts.tier);
-
+  const scales = getAnimationTargets(tier);
   const disableStock =
-    opts.tier !== 'light' &&
+    tier !== 'light' &&
     Boolean(probe.stockLauncher) &&
     probe.stockLauncher !== launcherPkg;
 
   const disableSetupWraith =
     disableStock && probe.hasSetupWraith && probe.setupWraithEnabled;
 
-  // Build list of bloat packages to disable strictly according to tier + explicit opt-in
   const bloatToDisable: string[] = [];
-  if (opts.tier === 'balanced' || opts.tier === 'max') {
+  if (tier === 'balanced' || tier === 'max') {
     for (const p of probe.matchedSafePackages) {
       if (p.packageName !== launcherPkg && p.packageName !== probe.stockLauncher) {
         bloatToDisable.push(assertPackageName(p.packageName));
@@ -151,7 +194,7 @@ export async function runTransform(
     }
   }
   if (
-    opts.tier === 'max' &&
+    tier === 'max' &&
     probe.enabledPackages.includes(TV_RECOMMENDATIONS_PKG) &&
     !bloatToDisable.includes(TV_RECOMMENDATIONS_PKG)
   ) {
@@ -164,13 +207,15 @@ export async function runTransform(
     }
   }
 
+  const startCmd = safeHomeActivity
+    ? `am start -W -n ${safeHomeActivity}`
+    : `monkey -p ${launcherPkg} -c android.intent.category.LEANBACK_LAUNCHER 1`;
+
   const plannedCommands: string[] = [
     `adb install -r <verified:${opts.launcherEntry.id}@${opts.launcherEntry.version}>`,
     `cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME (verify ${launcherPkg})`,
-    opts.launcherEntry.homeActivity
-      ? `am start -n ${opts.launcherEntry.homeActivity}`
-      : `monkey -p ${launcherPkg} -c android.intent.category.LEANBACK_LAUNCHER 1`,
-    `pidof ${launcherPkg} (verify alive before disabling stock launcher)`,
+    startCmd,
+    `pidof ${launcherPkg} + foreground activity check (verify alive before disabling stock launcher)`,
   ];
 
   if (disableSetupWraith) {
@@ -178,7 +223,7 @@ export async function runTransform(
   }
   if (disableStock && probe.stockLauncher) {
     plannedCommands.push(`pm disable-user --user 0 ${probe.stockLauncher}`);
-    plannedCommands.push('input keyevent 3 (verify replacement launcher is foreground; auto-rollback on fail)');
+    plannedCommands.push('input keyevent 3 (settle + verify replacement launcher is foreground; auto-rollback on fail)');
   }
   for (const pkg of bloatToDisable) {
     plannedCommands.push(`pm disable-user --user 0 ${pkg}`);
@@ -231,22 +276,19 @@ export async function runTransform(
     );
   }
 
-  // Pre-disable verification 2: launch replacement & verify process stays alive
-  const startCmd = opts.launcherEntry.homeActivity
-    ? `am start -n ${opts.launcherEntry.homeActivity}`
-    : `monkey -p ${launcherPkg} -c android.intent.category.LEANBACK_LAUNCHER 1`;
+  // Pre-disable verification 2: launch replacement & verify process AND foreground activity alive
   await runner.shell(startCmd);
   const pidRes = await runner.shell(`pidof ${launcherPkg}`);
   const fgBefore = await getForegroundActivity(runner);
-  if (pidRes.exitCode !== 0 || !pidRes.stdout.trim()) {
+  if (pidRes.exitCode !== 0 || !pidRes.stdout.trim() || !isLauncherForeground(fgBefore, launcherPkg)) {
     throw new Error(
-      `Safety abort: "${launcherPkg}" did not stay alive after launch (pidof empty; fg="${fgBefore}"). Stock launcher was NOT touched.`,
+      `Safety abort: "${launcherPkg}" did not stay alive in foreground after launch (pid="${pidRes.stdout.trim()}", fg="${fgBefore}"). Stock launcher was NOT touched.`,
     );
   }
 
-  // Step 4: Disable setupwraith + stock launcher (Balanced / Max) & verify with keyevent 3
+  // Step 4: Disable setupwraith + stock launcher (Balanced / Max) & verify with keyevent 3 + settle poll
   const disabledPackages: string[] = [];
-  let homeVerified = true;
+  const homeVerified = true;
 
   if (disableStock && probe.stockLauncher) {
     log?.('[4/6] Disabling stock launcher (+ setupwraith if present) and verifying HOME...');
@@ -273,10 +315,10 @@ export async function runTransform(
     if (okStock) disabledPackages.push(probe.stockLauncher);
 
     await runner.shell('input keyevent 3');
-    const fgAfterHome = await getForegroundActivity(runner);
-    if (!fgAfterHome.includes(launcherPkg)) {
+    const settled = await pollForegroundAfterHome(runner, launcherPkg, sleepFn);
+    if (!settled.matched) {
       log?.(
-        `[ROLLBACK] HOME verification failed (expected "${launcherPkg}", observed "${fgAfterHome}"). Rolling back automatically...`,
+        `[ROLLBACK] HOME verification failed (expected "${launcherPkg}/...", observed "${settled.activeActivity}"). Rolling back automatically...`,
       );
       await executeRestore(runner, opts.backupsRoot, probe.deviceId, false, log);
       return {
@@ -286,7 +328,7 @@ export async function runTransform(
         plannedCommands,
         homeVerified: false,
         rolledBack: true,
-        disabledPackages,
+        disabledPackages: [],
         installedApps: [opts.launcherEntry.id],
         rebootCheckRecommended: false,
         securityReminder,
@@ -356,17 +398,18 @@ export async function verifyPostReboot(
   backupsRoot: string,
   deviceId: string,
   onLog?: (line: string) => void,
+  sleepFn: (ms: number) => Promise<void> = defaultSleep,
 ): Promise<{ ok: boolean; rolledBack: boolean; activeActivity: string }> {
   const pkg = assertPackageName(expectedLauncherPkg);
   await runner.shell('input keyevent 3');
-  const activeActivity = await getForegroundActivity(runner);
-  if (activeActivity.includes(pkg)) {
-    onLog?.(`[verify-reboot] PASS: "${pkg}" persisted after reboot (${activeActivity}).`);
-    return { ok: true, rolledBack: false, activeActivity };
+  const settled = await pollForegroundAfterHome(runner, pkg, sleepFn);
+  if (settled.matched) {
+    onLog?.(`[verify-reboot] PASS: "${pkg}" persisted after reboot (${settled.activeActivity}).`);
+    return { ok: true, rolledBack: false, activeActivity: settled.activeActivity };
   }
   onLog?.(
-    `[verify-reboot] FAIL: expected "${pkg}", got "${activeActivity}". Triggering automatic rollback...`,
+    `[verify-reboot] FAIL: expected "${pkg}/...", got "${settled.activeActivity}". Triggering automatic rollback...`,
   );
   await executeRestore(runner, backupsRoot, deviceId, false, onLog);
-  return { ok: false, rolledBack: true, activeActivity };
+  return { ok: false, rolledBack: true, activeActivity: settled.activeActivity };
 }

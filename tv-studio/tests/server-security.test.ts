@@ -88,7 +88,7 @@ describe('tv-studio local server security (127.0.0.1, Host, Origin, Session Toke
       });
       expect(noOriginPost.status).toBe(403);
 
-      // 6. Valid local Host + valid token -> 200
+      // 6. Valid local Host + valid token -> 200 with strict CSP header (C1)
       const okCatalog = await rawHttpRequest({
         port: handle.port,
         path: '/api/catalog',
@@ -97,6 +97,37 @@ describe('tv-studio local server security (127.0.0.1, Host, Origin, Session Toke
       expect(okCatalog.status).toBe(200);
       const parsed = JSON.parse(okCatalog.body) as { entries: unknown[] };
       expect(parsed.entries.length).toBeGreaterThanOrEqual(3);
+
+      // 7. Index page emits strict Content-Security-Policy (C1) and app.js has zero innerHTML XSS sinks
+      const indexRes = await new Promise<{ status: number; headers: http.IncomingHttpHeaders }>((resolve, reject) => {
+        const req = http.request({ host: '127.0.0.1', port: handle.port, path: '/' }, (res) => {
+          res.resume();
+          res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers }));
+        });
+        req.on('error', reject);
+        req.end();
+      });
+      expect(indexRes.status).toBe(200);
+      expect(String(indexRes.headers['content-security-policy'] ?? '')).toContain("script-src 'self'");
+
+      const fsMod = await import('node:fs/promises');
+      const pathMod = await import('node:path');
+      const appJs = await fsMod.readFile(pathMod.resolve('tv-studio/public/app.js'), 'utf8');
+      expect(appJs).not.toContain('.innerHTML = `');
+
+      // 8. Invalid tier returns HTTP 400 (I6)
+      const badTier = await rawHttpRequest({
+        port: handle.port,
+        path: '/api/transform',
+        method: 'POST',
+        headers: {
+          Origin: `http://127.0.0.1:${handle.port}`,
+          'X-Aura-Token': srv.token,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ target: '192.168.1.45', tier: 'lite' }),
+      });
+      expect(badTier.status).toBe(400);
     } finally {
       await handle.close();
     }

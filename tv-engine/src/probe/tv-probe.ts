@@ -167,7 +167,17 @@ export async function probeDevice(
   const abi = cleanProp(abiRes.stdout) || 'unknown';
   const mem = parseMemInfo(memRes.stdout);
 
+  if (enabledRes.exitCode !== 0 || disabledRes.exitCode !== 0) {
+    throw new Error(
+      `Failed to read TV package list cleanly (enabled exit=${enabledRes.exitCode}, disabled exit=${disabledRes.exitCode}). Aborting to avoid incomplete baseline.`,
+    );
+  }
   const enabledPackages = parsePackageList(enabledRes.stdout);
+  if (enabledPackages.length === 0) {
+    throw new Error(
+      'TV package list returned 0 enabled packages. Aborting to prevent poisoning baseline.json.',
+    );
+  }
   const disabledPackages = parsePackageList(disabledRes.stdout);
   const enabledSet = new Set(enabledPackages);
   const allKnownPackages = new Set([...enabledPackages, ...disabledPackages]);
