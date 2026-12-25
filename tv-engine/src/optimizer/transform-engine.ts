@@ -251,11 +251,11 @@ export async function runTransform(
   const applyAdblockDns = adblockDns !== 'none' && probe.apiLevel >= 28;
   if (applyAdblockDns) {
     const dnsHost = ADBLOCK_DNS_HOSTNAMES[adblockDns];
-    plannedCommands.push('settings put global private_dns_mode hostname');
+    // Always write specifier BEFORE switching private_dns_mode to hostname
     plannedCommands.push(`settings put global private_dns_specifier ${dnsHost}`);
+    plannedCommands.push('settings put global private_dns_mode hostname');
   }
   plannedCommands.push('pm trim-caches 999G');
-  plannedCommands.push('am kill-all');
   plannedCommands.push(`cmd package compile -m speed-profile -f ${launcherPkg}`);
   for (const app of opts.extraApps) {
     plannedCommands.push(`adb install -r <verified:${app.id}@${app.version}>`);
@@ -312,7 +312,7 @@ export async function runTransform(
 
   // Step 4: Disable setupwraith + stock launcher (Balanced / Max) & verify with keyevent 3 + settle poll
   const disabledPackages: string[] = [];
-  const homeVerified = true;
+  let homeVerified = false;
 
   if (disableStock && probe.stockLauncher) {
     log?.('[4/6] Disabling stock launcher (+ setupwraith if present) and verifying HOME...');
@@ -336,7 +336,23 @@ export async function runTransform(
       probe.stockLauncher,
       log,
     );
-    if (okStock) disabledPackages.push(probe.stockLauncher);
+    if (!okStock) {
+      log?.('[ROLLBACK] Failed to disable stock launcher cleanly; restoring baseline...');
+      await executeRestore(runner, opts.backupsRoot, probe.deviceId, false, log);
+      return {
+        dryRun: false,
+        deviceId: probe.deviceId,
+        probe,
+        plannedCommands,
+        homeVerified: false,
+        rolledBack: true,
+        disabledPackages: [],
+        installedApps: [opts.launcherEntry.id],
+        rebootCheckRecommended: false,
+        securityReminder,
+      };
+    }
+    disabledPackages.push(probe.stockLauncher);
 
     await runner.shell('input keyevent 3');
     const settled = await pollForegroundAfterHome(runner, launcherPkg, sleepFn);
@@ -358,6 +374,7 @@ export async function runTransform(
         securityReminder,
       };
     }
+    homeVerified = true;
   } else {
     log?.('[4/6] Light tier selected: stock launcher kept enabled (optional AccessibilityService can intercept HOME).');
   }
@@ -384,22 +401,16 @@ export async function runTransform(
 
   if (applyAdblockDns) {
     const dnsHost = ADBLOCK_DNS_HOSTNAMES[adblockDns];
-    const origMode = probe.privateDns?.mode || 'opportunistic';
+    const origMode = probe.privateDns?.mode || '';
     const origSpec = probe.privateDns?.specifier || '';
+    const undoMode = origMode
+      ? `settings put global private_dns_mode ${origMode}`
+      : 'settings delete global private_dns_mode';
     const undoSpec = origSpec
       ? `settings put global private_dns_specifier ${origSpec}`
       : 'settings delete global private_dns_specifier';
 
-    await recordPreAction(
-      opts.backupsRoot,
-      probe.deviceId,
-      'adblock-dns-mode',
-      'settings put global private_dns_mode hostname',
-      `settings put global private_dns_mode ${origMode}`,
-    );
-    const mRes = await runner.shell('settings put global private_dns_mode hostname');
-    await markActionStatus(opts.backupsRoot, probe.deviceId, 'adblock-dns-mode', mRes.exitCode === 0 ? 'applied' : 'failed');
-
+    // Always write specifier BEFORE enabling strict DoT hostname mode
     await recordPreAction(
       opts.backupsRoot,
       probe.deviceId,
@@ -409,10 +420,27 @@ export async function runTransform(
     );
     const sRes = await runner.shell(`settings put global private_dns_specifier ${dnsHost}`);
     await markActionStatus(opts.backupsRoot, probe.deviceId, 'adblock-dns-specifier', sRes.exitCode === 0 ? 'applied' : 'failed');
+
+    await recordPreAction(
+      opts.backupsRoot,
+      probe.deviceId,
+      'adblock-dns-mode',
+      'settings put global private_dns_mode hostname',
+      undoMode,
+    );
+    const mRes = await runner.shell('settings put global private_dns_mode hostname');
+    await markActionStatus(opts.backupsRoot, probe.deviceId, 'adblock-dns-mode', mRes.exitCode === 0 ? 'applied' : 'failed');
+
+    // Verify DoT port 853 connectivity works on this ISP/network; auto-revert DNS if blocked!
+    const pingRes = await runner.shell('ping -c 1 -W 3 connectivitycheck.gstatic.com');
+    if (pingRes.exitCode !== 0) {
+      log?.('[warn] Private DNS connectivity check failed (port 853 may be blocked by ISP/router). Reverting Private DNS automatically...');
+      await runner.shell(undoMode);
+      await runner.shell(undoSpec);
+    }
   }
 
   await runner.shell('pm trim-caches 999G');
-  await runner.shell('am kill-all');
   await runner.shell(`cmd package compile -m speed-profile -f ${launcherPkg}`, 60_000);
 
   // Step 6: Optional extra verified apps + AOT speed-profile compile

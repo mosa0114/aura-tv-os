@@ -52,12 +52,18 @@ object SafeSystemIntents {
         return launch?.let { resolveOrNull(pm, it) }
     }
 
+    val STOCK_HOME_PACKAGES = listOf(
+        "com.google.android.apps.tv.launcherx",
+        "com.google.android.tvlauncher",
+        "com.mitv.tvhome",
+        "com.mitv.tvhome.atv",
+        "com.tcl.home",
+        "com.android.launcher3",
+    )
+
     fun resolveEscapeHatchIntent(
         pm: PackageManager,
-        stockPackages: List<String> = listOf(
-            "com.google.android.apps.tv.launcherx",
-            "com.google.android.tvlauncher",
-        ),
+        stockPackages: List<String> = STOCK_HOME_PACKAGES,
     ): Pair<Intent, Boolean> {
         for (pkg in stockPackages) {
             val enabled = runCatching { pm.getApplicationInfo(pkg, 0).enabled }.getOrNull()

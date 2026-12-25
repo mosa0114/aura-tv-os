@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -42,6 +43,7 @@ fun AmbientClockScreen(onWake: () -> Unit) {
     var shiftStep by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
+        withFrameNanos { }
         runCatching { focusReq.requestFocus() }
         while (true) {
             delay(30_000L)

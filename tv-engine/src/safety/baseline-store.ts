@@ -165,14 +165,17 @@ export async function markActionStatus(
 const ALLOWED_RESTORE_ENABLE = /^pm enable [a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/;
 const ALLOWED_RESTORE_SCALE = /^settings put global (window_animation_scale|transition_animation_scale|animator_duration_scale) \d+(\.\d+)?$/;
 const ALLOWED_RESTORE_DNS_MODE = /^settings put global private_dns_mode (off|opportunistic|hostname)$/;
-const ALLOWED_RESTORE_DNS_SPEC = /^settings put global private_dns_specifier [a-zA-Z0-9.-]{3,128}$/;
+const ALLOWED_RESTORE_DNS_MODE_DEL = /^settings delete global private_dns_mode$/;
+const ALLOWED_RESTORE_DNS_SPEC = /^settings put global private_dns_specifier [a-zA-Z0-9][a-zA-Z0-9._-]{2,252}$/;
 const ALLOWED_RESTORE_DNS_DEL = /^settings delete global private_dns_specifier$/;
 
 function isSafeRestoreCommand(cmd: string): boolean {
+  if (cmd.includes('..')) return false;
   return (
     ALLOWED_RESTORE_ENABLE.test(cmd) ||
     ALLOWED_RESTORE_SCALE.test(cmd) ||
     ALLOWED_RESTORE_DNS_MODE.test(cmd) ||
+    ALLOWED_RESTORE_DNS_MODE_DEL.test(cmd) ||
     ALLOWED_RESTORE_DNS_SPEC.test(cmd) ||
     ALLOWED_RESTORE_DNS_DEL.test(cmd)
   );
@@ -241,6 +244,7 @@ export async function buildRestoreCommands(
     if (
       baseline?.privateDns &&
       (ALLOWED_RESTORE_DNS_MODE.test(trimmedUndo) ||
+        ALLOWED_RESTORE_DNS_MODE_DEL.test(trimmedUndo) ||
         ALLOWED_RESTORE_DNS_SPEC.test(trimmedUndo) ||
         ALLOWED_RESTORE_DNS_DEL.test(trimmedUndo))
     ) {
@@ -249,17 +253,28 @@ export async function buildRestoreCommands(
     pushSafeUnique(trimmedUndo);
   }
 
-  // Priority 3: Restore exact immutable baseline animation scales & Private DNS last
+  // Priority 3: Restore exact immutable baseline animation scales & Private DNS (safe ordering!)
   if (baseline) {
     pushSafeUnique(`settings put global window_animation_scale ${baseline.animationScales.window}`);
     pushSafeUnique(`settings put global transition_animation_scale ${baseline.animationScales.transition}`);
     pushSafeUnique(`settings put global animator_duration_scale ${baseline.animationScales.animator}`);
     if (baseline.privateDns) {
-      pushSafeUnique(`settings put global private_dns_mode ${baseline.privateDns.mode}`);
-      if (baseline.privateDns.specifier) {
+      if (baseline.privateDns.mode === 'hostname' && baseline.privateDns.specifier) {
+        // Always write specifier BEFORE enabling hostname mode
         pushSafeUnique(`settings put global private_dns_specifier ${baseline.privateDns.specifier}`);
+        pushSafeUnique('settings put global private_dns_mode hostname');
       } else {
-        pushSafeUnique('settings delete global private_dns_specifier');
+        // Always disable/switch mode FIRST, then delete or restore specifier
+        if (baseline.privateDns.mode) {
+          pushSafeUnique(`settings put global private_dns_mode ${baseline.privateDns.mode}`);
+        } else {
+          pushSafeUnique('settings delete global private_dns_mode');
+        }
+        if (baseline.privateDns.specifier) {
+          pushSafeUnique(`settings put global private_dns_specifier ${baseline.privateDns.specifier}`);
+        } else {
+          pushSafeUnique('settings delete global private_dns_specifier');
+        }
       }
     }
   }

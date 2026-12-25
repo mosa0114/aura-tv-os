@@ -34,12 +34,18 @@ class AuraLauncherUnitTest {
     }
 
     @Test
-    fun pinHasherNeverStoresPlaintextAndVerifiesDeterministically() {
-        val hashed = PinHasher.hash("2580")
+    fun pinHasherUsesPerInstallSaltPbkdf2AndConstantTimeVerify() {
+        val salt1 = PinHasher.generateSaltHex()
+        val salt2 = PinHasher.generateSaltHex()
+        assertEquals(32, salt1.length)
+        assertFalse(salt1 == salt2)
+
+        val hashed = PinHasher.hash("2580", salt1)
         assertFalse(hashed.contains("2580"))
         assertEquals(64, hashed.length)
-        assertTrue(PinHasher.matches("2580", hashed))
-        assertFalse(PinHasher.matches("0000", hashed))
+        assertTrue(PinHasher.matches("2580", salt1, hashed))
+        assertFalse(PinHasher.matches("2580", salt2, hashed))
+        assertFalse(PinHasher.matches("0000", salt1, hashed))
     }
 
     @Test

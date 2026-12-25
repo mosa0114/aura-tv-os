@@ -3,6 +3,7 @@ package io.github.margantcovka.tvlauncher.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,9 +24,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -52,7 +55,10 @@ fun PinLockOverlay(
     BackHandler(onBack = onDismiss)
     var code by remember { mutableStateOf("") }
     val firstKey = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { firstKey.requestFocus() } }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { firstKey.requestFocus() }
+    }
 
     fun pushDigit(d: String) {
         if (code.length >= 4) return
@@ -75,7 +81,9 @@ fun PinLockOverlay(
                 .width(380.dp)
                 .background(pinPanelBrush, pinPanelShape)
                 .border(1.dp, Color(0x38FFFFFF), pinPanelShape)
-                .padding(28.dp),
+                .padding(28.dp)
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BasicText(

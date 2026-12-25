@@ -57,7 +57,7 @@ fun TopShelf(
     var previousTitle by remember { mutableStateOf<String?>(null) }
     var title by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(app?.key, bgArgb) {
+    LaunchedEffect(app?.key, app?.title, bgArgb) {
         renderer.retarget(app?.shelf)
         previousTitle = title
         title = app?.title

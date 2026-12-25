@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import crypto from 'node:crypto';
 import {
+  assertPrivateLanIpv4,
   generateSelfSignedClientIdentity,
   encodePairingRequest,
   encodeRemoteKeyInject,
@@ -8,6 +9,7 @@ import {
   encodeRemotePingResponse,
   computePairingSecretDigest,
   decodeLengthDelimitedFields,
+  LengthDelimitedFrameDecoder,
   generateQrSvg,
 } from '../src/atv-remote-v2.js';
 
@@ -40,14 +42,48 @@ describe('Zero-dependency Android TV Remote Protocol v2 & QR generator', () => {
     expect(pingFields.get(9)).toBeDefined(); // remote_ping_response submessage
   });
 
-  it('computes Android TV Remote v2 SHA-256 pairing digest matching 6-char hex code prefix', () => {
+  it('verifies Polo alpha byte on 6-char hex pairing code and rejects mismatched alpha bytes', () => {
     const client = generateSelfSignedClientIdentity('Client');
     const server = generateSelfSignedClientIdentity('Server');
-    const codeHex = 'A1B2C3';
-    const digest = computePairingSecretDigest(client.certPem, server.certPem, codeHex);
-    expect(digest.length).toBe(32);
-    // Validate deterministic output for identical inputs
-    expect(computePairingSecretDigest(client.certPem, server.certPem, codeHex).equals(digest)).toBe(true);
+    // Compute raw digest with verifyAlphaByte=false to derive the true alpha prefix byte
+    const rawDigest = computePairingSecretDigest(client.certPem, server.certPem, '00B2C3', false);
+    const validHex = rawDigest[0].toString(16).padStart(2, '0').toUpperCase() + 'B2C3';
+    const verified = computePairingSecretDigest(client.certPem, server.certPem, validHex, true);
+    expect(verified.length).toBe(32);
+    expect(verified.equals(rawDigest)).toBe(true);
+
+    const wrongAlpha = ((rawDigest[0] ^ 0xff) & 0xff).toString(16).padStart(2, '0').toUpperCase() + 'B2C3';
+    expect(() => computePairingSecretDigest(client.certPem, server.certPem, wrongAlpha, true)).toThrow(
+      /alpha byte check failed/i,
+    );
+  });
+
+  it('decodes fragmented and coalesced length-delimited Protobuf TCP frames cleanly', () => {
+    const f1 = encodeRemoteKeyInject(3, 3);
+    const f2 = encodeRemotePingResponse(99);
+    const combined = Buffer.concat([f1, f2]);
+    const decoder = new LengthDelimitedFrameDecoder();
+
+    const received: Buffer[] = [];
+    // Feed 1 byte at a time to simulate arbitrary TCP fragmentation
+    for (let i = 0; i < combined.length; i++) {
+      received.push(...decoder.push(combined.subarray(i, i + 1)));
+    }
+    expect(received.length).toBe(2);
+
+    // Feed both frames coalesced in a single TCP read
+    const coalesced = decoder.push(combined);
+    expect(coalesced.length).toBe(2);
+  });
+
+  it('enforces RFC1918 private LAN IPv4 addresses and blocks SSRF/path-traversal hosts', () => {
+    expect(assertPrivateLanIpv4('192.168.1.50')).toBe('192.168.1.50');
+    expect(assertPrivateLanIpv4('10.0.0.15')).toBe('10.0.0.15');
+    expect(assertPrivateLanIpv4('172.16.5.20')).toBe('172.16.5.20');
+    expect(() => assertPrivateLanIpv4('8.8.8.8')).toThrow(/private RFC1918/i);
+    expect(() => assertPrivateLanIpv4('127.0.0.1')).toThrow(/private RFC1918/i);
+    expect(() => assertPrivateLanIpv4('../../evil')).toThrow(/private RFC1918/i);
+    expect(() => assertPrivateLanIpv4('192.168.1.999')).toThrow(/octet/i);
   });
 
   it('generates clean offline SVG QR code with zero external URLs', async () => {

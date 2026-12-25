@@ -61,6 +61,7 @@ fun Tile(
     moving: Boolean,
     /** Позиция в сетке: при перестановке смена позиции прокручивает плитку в видимую область. */
     position: Int,
+    displayTitle: String = tile.title,
     onFocused: () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -133,8 +134,9 @@ fun Tile(
                     }
                 },
         )
+        val hasAlias = displayTitle != tile.title
         BasicText(
-            text = tile.title,
+            text = displayTitle,
             style = labelStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -142,7 +144,12 @@ fun Tile(
                 .fillMaxWidth()
                 .padding(top = 14.dp)
                 .graphicsLayer {
-                    alpha = if (tile.labelInImage || Debug.off(Debug.NO_LABELS)) 0f else lift.value
+                    alpha = when {
+                        Debug.off(Debug.NO_LABELS) -> 0f
+                        hasAlias -> 1f
+                        tile.labelInImage -> 0f
+                        else -> lift.value
+                    }
                     // Прозрачность прямо в операциях рисования, без отдельного буфера.
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 },

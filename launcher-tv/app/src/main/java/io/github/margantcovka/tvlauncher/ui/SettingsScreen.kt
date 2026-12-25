@@ -16,11 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -112,7 +113,10 @@ fun SettingsScreen(
     }
 
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { first.requestFocus() }
+    }
     val firstFocusable = items.indexOfFirst { it !is ControlItem.Header && it !is ControlItem.RamRow }
 
     Row(Modifier.fillMaxSize().drawBehind { drawRect(Color(theme.bgHex)) }) {
@@ -132,7 +136,7 @@ fun SettingsScreen(
             contentPadding = PaddingValues(top = 56.dp, bottom = 56.dp, end = Tokens.sidePadding),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            items(items, key = { item ->
+            itemsIndexed(items, key = { _, item ->
                 when (item) {
                     is ControlItem.Header -> "h:${item.text}"
                     ControlItem.RamRow -> "ram"
@@ -147,8 +151,7 @@ fun SettingsScreen(
                     is ControlItem.Toggle -> item.tile.key
                     ControlItem.ResetOrder -> "reset"
                 }
-            }) { item ->
-                val index = items.indexOf(item)
+            }) { index, item ->
                 val focusModifier = if (index == firstFocusable) Modifier.focusRequester(first) else Modifier
                 when (item) {
                     is ControlItem.Header -> BasicText(
@@ -249,7 +252,7 @@ fun SettingsScreen(
                             Image(item.tile.image, contentDescription = null, modifier = Modifier.size(width = 64.dp, height = 36.dp))
                             Spacer(Modifier.width(16.dp))
                             BasicText(
-                                item.tile.title,
+                                catalog.displayTitle(item.tile),
                                 style = TextStyle(color = color, fontSize = 17.sp, fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

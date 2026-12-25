@@ -110,8 +110,13 @@ fun HomeScreen(
     var restoreFocus by remember { mutableStateOf<String?>(null) }
     var restoreRequest by remember { mutableIntStateOf(0) }
 
-    val pinnedTiles = catalog?.pinnedTiles().orEmpty()
+    val pinnedTiles = catalog?.pinnedTiles()?.take(columns).orEmpty()
     val hasCustomFolders = catalog != null && AppFolder.entries.any { it != AppFolder.ALL && catalog.hasAnyInFolder(it) }
+    LaunchedEffect(catalog, activeFolder) {
+        if (activeFolder != AppFolder.ALL && catalog?.hasAnyInFolder(activeFolder) != true) {
+            activeFolder = AppFolder.ALL
+        }
+    }
     val sections: List<Pair<Section, List<LauncherTile>>> = Section.entries.mapNotNull { section ->
         val visible = catalog?.visible(section, activeFolder).orEmpty()
         val move = moving
@@ -128,7 +133,7 @@ fun HomeScreen(
         sections.firstOrNull()?.second?.take(columns)?.map { it.key }.orEmpty().toSet()
     }
     val currentFirstRow by rememberUpdatedState(firstRowKeys)
-    val inFirstRow by remember { derivedStateOf { focusedKey == null || focusedKey in currentFirstRow } }
+    val inFirstRow by remember { derivedStateOf { focusedKey == null || focusedKey in currentFirstRow || focusedKey?.startsWith("folder:") == true } }
     val focusedTile = catalog?.all?.firstOrNull { it.key == focusedKey }
         ?: pinnedTiles.firstOrNull()
         ?: sections.firstOrNull()?.second?.firstOrNull()
@@ -260,6 +265,7 @@ fun HomeScreen(
                                             spec = spec,
                                             moving = false,
                                             position = idx,
+                                            displayTitle = catalog.displayTitle(tile),
                                             onFocused = { focusedKey = tile.key },
                                             onClick = { onOpen(tile) },
                                             onLongClick = { menuTile = tile },
@@ -285,6 +291,7 @@ fun HomeScreen(
                                     FolderPill(
                                         label = folderLabel(folder),
                                         selected = activeFolder == folder,
+                                        onFocused = { focusedKey = "folder:${folder.id}" },
                                         onClick = { activeFolder = folder },
                                     )
                                 }
@@ -304,6 +311,7 @@ fun HomeScreen(
                                 spec = spec,
                                 moving = moving?.key == tile.key,
                                 position = index,
+                                displayTitle = catalog.displayTitle(tile),
                                 onFocused = { focusedKey = tile.key },
                                 onClick = { onOpen(tile) },
                                 onLongClick = { menuTile = tile },
@@ -337,14 +345,22 @@ fun HomeScreen(
                         menuTile = null
                         onTogglePin(tile)
                         if (!isPinned) {
-                            scope.launch { gridState.animateScrollToItem(0) }
+                            scope.launch {
+                                gridState.scrollToItem(0)
+                                withFrameNanos { }
+                                runCatching { requester(tile.key).requestFocus() }
+                            }
+                        } else {
+                            focus(tile.key)
                         }
-                        focus(tile.key)
                     })
                     add(MenuOption(folderMenuLabel) {
                         menuTile = null
+                        val siblings = catalog?.visible(tile.section, activeFolder).orEmpty()
+                        val idx = siblings.indexOfFirst { it.key == tile.key }
+                        val fallbackKey = siblings.getOrNull(idx + 1)?.key ?: siblings.getOrNull(idx - 1)?.key
                         onCycleFolder(tile)
-                        focus(tile.key)
+                        focus(if (activeFolder == AppFolder.ALL) tile.key else fallbackKey)
                     })
                     add(MenuOption(lockLabel) {
                         menuTile = null
@@ -388,7 +404,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun FolderPill(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun FolderPill(label: String, selected: Boolean, onFocused: () -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val bg = when {
         focused -> Tokens.rowFocused
@@ -401,7 +417,10 @@ private fun FolderPill(label: String, selected: Boolean, onClick: () -> Unit) {
             .background(bg, pillShape)
             .border(1.dp, if (selected || focused) Color(0x55FFFFFF) else Color(0x24FFFFFF), pillShape)
             .padding(horizontal = 18.dp, vertical = 8.dp)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .remoteClick(onClick)
             .focusable(),
     ) {

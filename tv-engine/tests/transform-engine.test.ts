@@ -241,7 +241,7 @@ describe('transform-engine safety and optimization invariants', () => {
     ).rejects.toThrow(/invalid homeActivity/i);
   });
 
-  it('applies reversible AdGuard Private DNS ad-blocking on Android 9+ (API >= 28) and skips on API < 28', async () => {
+  it('applies reversible AdGuard Private DNS specifier BEFORE mode on API >= 28 and auto-reverts if port 853 ping fails', async () => {
     const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'auratv-dns-'));
     const { runner } = makeDeviceShell({});
 
@@ -255,7 +255,67 @@ describe('transform-engine safety and optimization invariants', () => {
       backupsRoot: tmp,
       cacheDir: path.join(tmp, 'cache'),
     });
-    expect(dry.plannedCommands).toContain('settings put global private_dns_mode hostname');
-    expect(dry.plannedCommands).toContain('settings put global private_dns_specifier dns.adguard-dns.com');
+    const specIdx = dry.plannedCommands.indexOf('settings put global private_dns_specifier dns.adguard-dns.com');
+    const modeIdx = dry.plannedCommands.indexOf('settings put global private_dns_mode hostname');
+    expect(specIdx).toBeGreaterThan(-1);
+    expect(modeIdx).toBeGreaterThan(specIdx);
+
+    // Live run where ISP blocks DoT port 853 (ping fails) -> must auto-revert DNS cleanly
+    const base = makeDeviceShell({});
+    const dnsCmds: string[] = [];
+    const dnsFailRunner = {
+      exec: base.runner.exec,
+      shell: async (cmd: string) => {
+        dnsCmds.push(cmd);
+        if (cmd.startsWith('settings get global private_dns_')) {
+          return { stdout: 'null\n', stderr: '', exitCode: 0 };
+        }
+        if (cmd.startsWith('ping -c 1 -W 3')) {
+          return { stdout: '', stderr: 'bad address', exitCode: 1 };
+        }
+        return base.runner.shell(cmd);
+      },
+    };
+    const res = await runTransform(dnsFailRunner, {
+      tier: 'balanced',
+      adblockDns: 'adguard',
+      launcherEntry: sampleLauncherEntry,
+      extraApps: [],
+      moderateOptInPackages: [],
+      dryRun: false,
+      backupsRoot: tmp,
+      cacheDir: path.join(tmp, 'cache'),
+      resolveApk: async () => path.join(tmp, 'fake.apk'),
+      sleep: async () => {},
+    });
+    expect(res.homeVerified).toBe(true);
+    const liveSpecIdx = dnsCmds.indexOf('settings put global private_dns_specifier dns.adguard-dns.com');
+    const liveModeIdx = dnsCmds.indexOf('settings put global private_dns_mode hostname');
+    const delModeIdx = dnsCmds.indexOf('settings delete global private_dns_mode');
+    const delSpecIdx = dnsCmds.indexOf('settings delete global private_dns_specifier');
+    expect(liveSpecIdx).toBeGreaterThan(-1);
+    expect(liveModeIdx).toBeGreaterThan(liveSpecIdx);
+    expect(delModeIdx).toBeGreaterThan(liveModeIdx);
+    expect(delSpecIdx).toBeGreaterThan(delModeIdx);
+    expect(dnsCmds).not.toContain('am kill-all');
+  });
+
+  it('reports homeVerified=false in light tier since stock launcher is kept enabled', async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'auratv-light-'));
+    const { runner, cmds } = makeDeviceShell({});
+    const res = await runTransform(runner, {
+      tier: 'light',
+      launcherEntry: sampleLauncherEntry,
+      extraApps: [],
+      moderateOptInPackages: [],
+      dryRun: false,
+      backupsRoot: tmp,
+      cacheDir: path.join(tmp, 'cache'),
+      resolveApk: async () => path.join(tmp, 'fake.apk'),
+      sleep: async () => {},
+    });
+    expect(res.homeVerified).toBe(false);
+    expect(res.rolledBack).toBe(false);
+    expect(cmds.some((c) => c.includes('disable-user'))).toBe(false);
   });
 });

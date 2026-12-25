@@ -2,6 +2,9 @@ package io.github.margantcovka.tvlauncher.data
 
 import android.content.Context
 import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 enum class AuraTheme(val id: String, val bgHex: Long) {
     MIDNIGHT_GLASS("midnight", 0xFF0B0B0DL),
@@ -39,13 +42,27 @@ enum class AppFolder(val id: String) {
 }
 
 object PinHasher {
-    fun hash(pin: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest("auratv:v3:$pin".toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
+    private const val ITERATIONS = 50_000
+    private const val KEY_BITS = 256
+
+    fun generateSaltHex(): String {
+        val bytes = ByteArray(16)
+        SecureRandom().nextBytes(bytes)
+        return bytes.joinToString("") { "%02x".format(it) }
     }
 
-    fun matches(pin: String, storedHash: String?): Boolean =
-        !storedHash.isNullOrBlank() && hash(pin) == storedHash
+    fun hash(pin: String, saltHex: String): String {
+        val spec = PBEKeySpec(pin.toCharArray(), saltHex.toByteArray(Charsets.UTF_8), ITERATIONS, KEY_BITS)
+        val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        return derived.joinToString("") { "%02x".format(it) }
+    }
+
+    fun matches(pin: String, saltHex: String?, storedHash: String?): Boolean {
+        if (saltHex.isNullOrBlank() || storedHash.isNullOrBlank()) return false
+        val actual = hash(pin, saltHex).toByteArray(Charsets.UTF_8)
+        val expected = storedHash.toByteArray(Charsets.UTF_8)
+        return MessageDigest.isEqual(actual, expected)
+    }
 }
 
 object GridColumns {
@@ -80,14 +97,15 @@ class LauncherPrefs(context: Context) {
 
     fun pinned(): List<String> = prefs.getString(KEY_PINNED, null)?.split('\n')?.filter { it.isNotEmpty() } ?: emptyList()
 
-    fun togglePinned(key: String): Boolean {
+    fun togglePinned(key: String, maxItems: Int = MAX_DOCK_ITEMS): Boolean {
         val current = pinned().toMutableList()
         if (key in current) {
             current.remove(key)
             prefs.edit().putString(KEY_PINNED, current.joinToString("\n")).apply()
             return true
         }
-        if (current.size >= MAX_DOCK_ITEMS) return false
+        val cap = minOf(maxItems, MAX_DOCK_ITEMS)
+        if (current.size >= cap) return false
         current.add(key)
         prefs.edit().putString(KEY_PINNED, current.joinToString("\n")).apply()
         return true
@@ -147,17 +165,23 @@ class LauncherPrefs(context: Context) {
 
     fun pinHash(): String? = prefs.getString(KEY_PIN_HASH, null)
 
-    fun hasPin(): Boolean = !pinHash().isNullOrBlank()
+    fun pinSalt(): String? = prefs.getString(KEY_PIN_SALT, null)
+
+    fun hasPin(): Boolean = !pinHash().isNullOrBlank() && !pinSalt().isNullOrBlank()
 
     fun setPin(pin: String?) {
         if (pin.isNullOrBlank()) {
-            prefs.edit().remove(KEY_PIN_HASH).remove(KEY_LOCKED).apply()
+            prefs.edit().remove(KEY_PIN_HASH).remove(KEY_PIN_SALT).remove(KEY_LOCKED).apply()
         } else {
-            prefs.edit().putString(KEY_PIN_HASH, PinHasher.hash(pin)).apply()
+            val salt = PinHasher.generateSaltHex()
+            prefs.edit()
+                .putString(KEY_PIN_SALT, salt)
+                .putString(KEY_PIN_HASH, PinHasher.hash(pin, salt))
+                .apply()
         }
     }
 
-    fun verifyPin(pin: String): Boolean = PinHasher.matches(pin, pinHash())
+    fun verifyPin(pin: String): Boolean = PinHasher.matches(pin, pinSalt(), pinHash())
 
     fun lockedKeys(): Set<String> = prefs.getStringSet(KEY_LOCKED, null)?.toSet() ?: emptySet()
 
@@ -190,7 +214,8 @@ class LauncherPrefs(context: Context) {
         private const val KEY_COLUMNS = "columns"
         private const val KEY_FOLDER_PREFIX = "folder:"
         private const val KEY_ALIAS_PREFIX = "alias:"
-        private const val KEY_PIN_HASH = "pin_sha256"
+        private const val KEY_PIN_HASH = "pin_pbkdf2"
+        private const val KEY_PIN_SALT = "pin_salt"
         private const val KEY_LOCKED = "locked_tiles"
         private const val KEY_THEME = "theme"
         private const val KEY_LANG = "lang"

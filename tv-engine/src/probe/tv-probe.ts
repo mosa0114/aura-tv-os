@@ -235,15 +235,18 @@ export async function probeDevice(
       transition: parseScale(transScaleRes.stdout),
       animator: parseScale(animScaleRes.stdout),
     },
-    privateDns: {
-      mode: (() => {
-        const v = cleanProp(dnsModeRes.stdout);
-        return !v || v === 'null' ? 'opportunistic' : v;
-      })(),
-      specifier: (() => {
-        const v = cleanProp(dnsSpecRes.stdout);
-        return !v || v === 'null' ? '' : v;
-      })(),
-    },
+    privateDns:
+      apiLevel >= 28
+        ? {
+            mode: (() => {
+              const v = cleanProp(dnsModeRes.stdout);
+              return !v || v === 'null' ? '' : v;
+            })(),
+            specifier: (() => {
+              const v = cleanProp(dnsSpecRes.stdout);
+              return !v || v === 'null' ? '' : v;
+            })(),
+          }
+        : undefined,
   };
 }

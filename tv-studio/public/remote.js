@@ -24,6 +24,9 @@ async function remoteCall(endpoint, payload) {
     body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 403) {
+    REMOTE_PIN = '';
+  }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }

@@ -29,9 +29,14 @@ export const ALLOWED_REMOTE_KEYS: Readonly<Record<string, number>> = {
 };
 
 const SAFE_TEXT_REGEX = /^[A-Za-z0-9 .,?!@#_:/\-+=()]+$/;
-const UNSAFE_URL_CHARS = /[\s'"`$&;|<>\\(){}[\]]/;
+// Allow '&' for standard YouTube/query URLs (?v=...&t=...&list=...), while blocking quotes/control/shell breakers
+const UNSAFE_URL_CHARS = /[\x00-\x1f\x7f\s'"`$;|<>\\(){}[\]]/;
+const VIRTUAL_IFACE_REGEX = /(vethernet|docker|vbox|vmware|vmnet|tailscale|wireguard|wg\d|utun|br-|wsl|hyper-v|loopback)/i;
 
 export function sanitizeUrlForTvCast(raw: string): string {
+  if (typeof raw !== 'string') {
+    throw new Error('URL must be a string');
+  }
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > 1024) {
     throw new Error('URL must be 1..1024 characters');
@@ -48,10 +53,17 @@ export function sanitizeUrlForTvCast(raw: string): string {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error('Only http:// and https:// URLs are allowed for TV casting');
   }
-  return parsed.toString();
+  const normalized = parsed.toString();
+  if (UNSAFE_URL_CHARS.test(normalized)) {
+    throw new Error('Normalized URL contains unsafe characters');
+  }
+  return normalized;
 }
 
 export function buildSafeInputTextCommand(raw: string): string {
+  if (typeof raw !== 'string') {
+    throw new Error('Text must be a string');
+  }
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > 160 || !SAFE_TEXT_REGEX.test(trimmed)) {
     throw new Error('Text contains unsupported or unsafe characters (ASCII letters, numbers, and basic punctuation only)');
@@ -62,15 +74,22 @@ export function buildSafeInputTextCommand(raw: string): string {
 
 export function detectPrimaryLanIpv4(): string {
   const ifaces = os.networkInterfaces();
-  for (const entries of Object.values(ifaces)) {
-    if (!entries) continue;
+  const preferred: string[] = [];
+  const fallback: string[] = [];
+
+  for (const [name, entries] of Object.entries(ifaces)) {
+    if (!entries || VIRTUAL_IFACE_REGEX.test(name)) continue;
     for (const info of entries) {
       if (info.family === 'IPv4' && !info.internal && !info.address.startsWith('169.254.')) {
-        return info.address;
+        if (info.address.startsWith('192.168.') || info.address.startsWith('10.')) {
+          preferred.push(info.address);
+        } else {
+          fallback.push(info.address);
+        }
       }
     }
   }
-  return '127.0.0.1';
+  return preferred[0] ?? fallback[0] ?? '127.0.0.1';
 }
 
 function timingSafeEquals(a: string, b: string): boolean {
@@ -92,14 +111,24 @@ export interface PhoneRemoteHandle {
 export function createPhoneRemoteBridge(deps: {
   getRunner: () => Promise<AdbRunner>;
   bindHost?: string;
+  maxFailedAttempts?: number;
+  lockoutMs?: number;
 }) {
   const app = express();
   const pin = String(crypto.randomInt(100000, 1000000));
+  const maxFailedAttempts = deps.maxFailedAttempts ?? 5;
+  const lockoutMs = deps.lockoutMs ?? 60_000;
+
+  // Per-IP + global brute-force protection for the 6-digit PIN
+  const failuresByIp = new Map<string, { count: number; lockedUntil: number }>();
+  let globalFailures = 0;
+  let globalLockedUntil = 0;
 
   app.use(express.json({ limit: '32kb' }));
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader(
       'Content-Security-Policy',
       "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'",
@@ -117,27 +146,50 @@ export function createPhoneRemoteBridge(deps: {
     res.sendFile(path.join(PUBLIC_DIR, 'remote.js'));
   });
 
-  // Strict 6-digit PIN gate for all phone remote actions
   app.use('/remote-api', (req, res, next) => {
+    const now = Date.now();
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const ipState = failuresByIp.get(ip) ?? { count: 0, lockedUntil: 0 };
+
+    if (now < globalLockedUntil || now < ipState.lockedUntil) {
+      res.status(429).json({ error: 'Too many failed PIN attempts. Remote locked temporarily.' });
+      return;
+    }
+
     const provided = typeof req.headers['x-remote-pin'] === 'string' ? req.headers['x-remote-pin'].trim() : '';
     if (!provided || !timingSafeEquals(provided, pin)) {
+      ipState.count += 1;
+      globalFailures += 1;
+      if (ipState.count >= maxFailedAttempts) {
+        ipState.lockedUntil = now + lockoutMs;
+        ipState.count = 0;
+      }
+      if (globalFailures >= maxFailedAttempts * 2) {
+        globalLockedUntil = now + lockoutMs;
+        globalFailures = 0;
+      }
+      failuresByIp.set(ip, ipState);
       res.status(403).json({ error: 'Invalid or missing 6-digit Remote PIN' });
       return;
     }
+
+    // Reset failure counter on valid PIN
+    failuresByIp.delete(ip);
     next();
   });
 
   app.post('/remote-api/key', async (req, res) => {
     try {
-      const { key } = req.body as { key?: string };
-      const code = key ? ALLOWED_REMOTE_KEYS[key.toUpperCase()] : undefined;
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as { key?: unknown };
+      const key = typeof body.key === 'string' ? body.key.toUpperCase() : '';
+      const code = ALLOWED_REMOTE_KEYS[key];
       if (code === undefined) {
-        res.status(400).json({ error: `Unsupported remote key: ${String(key)}` });
+        res.status(400).json({ error: `Unsupported remote key: ${String(body.key)}` });
         return;
       }
       const runner = await deps.getRunner();
       await runner.shell(`input keyevent ${code}`);
-      res.json({ ok: true, key: key?.toUpperCase(), code });
+      res.json({ ok: true, key, code });
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
     }
@@ -145,8 +197,8 @@ export function createPhoneRemoteBridge(deps: {
 
   app.post('/remote-api/text', async (req, res) => {
     try {
-      const { text } = req.body as { text?: string };
-      const cmd = buildSafeInputTextCommand(text ?? '');
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as { text?: unknown };
+      const cmd = buildSafeInputTextCommand(typeof body.text === 'string' ? body.text : '');
       const runner = await deps.getRunner();
       await runner.shell(cmd);
       res.json({ ok: true });
@@ -157,8 +209,8 @@ export function createPhoneRemoteBridge(deps: {
 
   app.post('/remote-api/cast-url', async (req, res) => {
     try {
-      const { url } = req.body as { url?: string };
-      const safeUrl = sanitizeUrlForTvCast(url ?? '');
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as { url?: unknown };
+      const safeUrl = sanitizeUrlForTvCast(typeof body.url === 'string' ? body.url : '');
       const runner = await deps.getRunner();
       await runner.shell(`am start -a android.intent.action.VIEW -d '${safeUrl}'`);
       res.json({ ok: true, url: safeUrl });
@@ -184,9 +236,10 @@ export function createPhoneRemoteBridge(deps: {
           pin,
           url,
           close: () =>
-            new Promise<void>((resClose, rejClose) =>
-              server.close((e) => (e ? rejClose(e) : resClose())),
-            ),
+            new Promise<void>((resClose, rejClose) => {
+              server.close((e) => (e ? rejClose(e) : resClose()));
+              server.closeAllConnections();
+            }),
         });
       });
     });

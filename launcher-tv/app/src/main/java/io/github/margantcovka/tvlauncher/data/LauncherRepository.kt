@@ -12,14 +12,16 @@ class LauncherRepository(private val context: Context, spec: TileSpec) {
     private val symbols = SymbolTiles(context, spec)
     private val inputs = InputSource(context, symbols)
 
+    private val loadLock = Any()
+    @Volatile
     private var tiles: List<LauncherTile> = emptyList()
 
-    fun load(): Catalog {
+    fun load(): Catalog = synchronized(loadLock) {
         val activities = apps.launcherActivities()
         val liveTv = activities.firstOrNull { it.activityInfo.packageName in TV_APPS }
             ?.let { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
         tiles = apps.load(activities, exclude = TV_APPS) + inputs.load(liveTv) + more()
-        return arrange()
+        arrange()
     }
 
     fun arrange(): Catalog = Catalog.arrange(tiles, prefs)
@@ -31,7 +33,7 @@ class LauncherRepository(private val context: Context, spec: TileSpec) {
         )
         // Support BOTH Google TV (launcherx) and Android TV (tvlauncher) dynamically without hardcoded activity names
         val pm = context.packageManager
-        for (pkg in STOCK_HOME_PACKAGES) {
+        for (pkg in SafeSystemIntents.STOCK_HOME_PACKAGES) {
             when (apps.isEnabled(pkg)) {
                 true -> {
                     val comp = (pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg))?.component
@@ -51,9 +53,5 @@ class LauncherRepository(private val context: Context, spec: TileSpec) {
 
     private companion object {
         val TV_APPS = setOf("com.mediatek.wwtv.tvcenter", "com.android.tv", "com.google.android.tv")
-        val STOCK_HOME_PACKAGES = listOf(
-            "com.google.android.apps.tv.launcherx",
-            "com.google.android.tvlauncher",
-        )
     }
 }

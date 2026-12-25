@@ -28,21 +28,25 @@ function parseMem(raw: string): { totalMb: number; availMb: number } {
   return { totalMb, availMb };
 }
 
-function parseDfData(raw: string): { totalGb: number; availGb: number; usedPercent: number } {
+/**
+ * Handles both standard POSIX `df -Pk /data` single-line output and wrapped toybox output
+ * by locating the explicit `NN%` token dynamically rather than assuming fixed column indices.
+ */
+export function parseDfData(raw: string): { totalGb: number; availGb: number; usedPercent: number } {
   const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   for (const line of lines.slice(1)) {
     const parts = line.split(/\s+/);
-    if (parts.length < 5) continue;
-    const totalKb = Number(parts[1]);
-    const availKb = Number(parts[3]);
-    const pctStr = parts[4].replace('%', '');
-    if (Number.isFinite(totalKb) && totalKb > 0) {
-      const totalGb = Number((totalKb / (1024 * 1024)).toFixed(1));
-      const availGb = Number((availKb / (1024 * 1024)).toFixed(1));
-      const usedPercent = Number.isFinite(Number(pctStr))
-        ? Number(pctStr)
-        : Math.round(((totalKb - availKb) / totalKb) * 100);
-      return { totalGb, availGb, usedPercent };
+    const pctIdx = parts.findIndex((p) => /^\d{1,3}%$/.test(p));
+    if (pctIdx < 3) continue;
+    const totalKb = Number(parts[pctIdx - 3]);
+    const availKb = Number(parts[pctIdx - 1]);
+    const usedPercent = Number(parts[pctIdx].slice(0, -1));
+    if (Number.isFinite(totalKb) && totalKb > 0 && Number.isFinite(availKb) && Number.isFinite(usedPercent)) {
+      return {
+        totalGb: Number((totalKb / (1024 * 1024)).toFixed(1)),
+        availGb: Number((availKb / (1024 * 1024)).toFixed(1)),
+        usedPercent,
+      };
     }
   }
   return { totalGb: 0, availGb: 0, usedPercent: 0 };
@@ -54,16 +58,18 @@ function parseLoadAvg(raw: string): number | null {
   return Number.isFinite(n) ? Number(n.toFixed(2)) : null;
 }
 
-function parseThermalC(raw: string): number | null {
+/** Normalizes millidegrees (48500 -> 48.5), decidegrees (450 -> 45.0), and whole degrees (48 -> 48.0). */
+export function parseThermalC(raw: string): number | null {
   const n = Number(raw.trim());
   if (!Number.isFinite(n) || n <= 0) return null;
-  return n > 1000 ? Number((n / 1000).toFixed(1)) : Number(n.toFixed(1));
+  const c = n > 1000 ? n / 1000 : n > 150 ? n / 10 : n;
+  return c >= 5 && c <= 125 ? Number(c.toFixed(1)) : null;
 }
 
 export async function readTvVitals(runner: AdbRunner): Promise<TvVitals> {
   const [memRes, dfRes, loadRes, tempRes] = await Promise.all([
     runner.shell('cat /proc/meminfo'),
-    runner.shell('df -k /data'),
+    runner.shell('df -Pk /data'),
     runner.shell('cat /proc/loadavg'),
     runner.shell('cat /sys/class/thermal/thermal_zone0/temp'),
   ]);
@@ -104,7 +110,7 @@ export async function readAccessAudit(runner: AdbRunner): Promise<TvAccessAudit>
     const trimmed = line.trim();
     if (!trimmed) continue;
     const parts = trimmed.split(/\s+/);
-    authorizedHosts.push(parts.length >= 2 ? parts[parts.length - 1] : 'unknown-key');
+    authorizedHosts.push(parts.length >= 2 ? parts.slice(1).join(' ') : 'unknown-key');
   }
 
   return {
