@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 SERIAL="${SERIAL:-10.100.102.13:5555}"
 ADB="${ADB:-/opt/homebrew/share/android-commandlinetools/platform-tools/adb}"
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}"
-PKG=io.github.margantcovka.tvlauncher
+PKG=com.auratv.launcher
 
 ./gradlew -q assembleRelease
 "$ADB" connect "$SERIAL" >/dev/null

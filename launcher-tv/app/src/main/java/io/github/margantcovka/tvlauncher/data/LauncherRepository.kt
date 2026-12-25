@@ -29,15 +29,18 @@ class LauncherRepository(private val context: Context, spec: TileSpec) {
             symbols.tile("more:launcher", context.getString(R.string.tile_home_screen), Section.MORE, TileAction.LauncherSettings, R.drawable.ic_apps),
             symbols.tile("more:settings", context.getString(R.string.tile_settings), Section.MORE, TileAction.SystemSettings, R.drawable.ic_settings),
         )
-        // Support BOTH Google TV (launcherx) and Android TV (tvlauncher) for on-TV Escape Hatch
-        for (stock in STOCK_HOMES) {
-            when (apps.isEnabled(stock.packageName)) {
+        // Support BOTH Google TV (launcherx) and Android TV (tvlauncher) dynamically without hardcoded activity names
+        val pm = context.packageManager
+        for (pkg in STOCK_HOME_PACKAGES) {
+            when (apps.isEnabled(pkg)) {
                 true -> {
-                    list += symbols.tile("more:stockhome", context.getString(R.string.tile_stock_home), Section.MORE, TileAction.Activity(stock), R.drawable.ic_home)
+                    val comp = (pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg))?.component
+                    val action: TileAction = if (comp != null) TileAction.Activity(comp) else TileAction.AppDetails(pkg)
+                    list += symbols.tile("more:stockhome", context.getString(R.string.tile_stock_home), Section.MORE, action, R.drawable.ic_home)
                     break
                 }
                 false -> {
-                    list += symbols.tile("more:stockhome", context.getString(R.string.tile_stock_home), Section.MORE, TileAction.AppDetails(stock.packageName), R.drawable.ic_home)
+                    list += symbols.tile("more:stockhome", context.getString(R.string.tile_stock_home), Section.MORE, TileAction.AppDetails(pkg), R.drawable.ic_home)
                     break
                 }
                 null -> Unit
@@ -48,9 +51,9 @@ class LauncherRepository(private val context: Context, spec: TileSpec) {
 
     private companion object {
         val TV_APPS = setOf("com.mediatek.wwtv.tvcenter", "com.android.tv", "com.google.android.tv")
-        val STOCK_HOMES = listOf(
-            ComponentName("com.google.android.apps.tv.launcherx", "com.google.android.apps.tv.launcherx.home.HomeActivity"),
-            ComponentName("com.google.android.tvlauncher", "com.google.android.tvlauncher.MainActivity"),
+        val STOCK_HOME_PACKAGES = listOf(
+            "com.google.android.apps.tv.launcherx",
+            "com.google.android.tvlauncher",
         )
     }
 }

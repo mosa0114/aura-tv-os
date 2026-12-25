@@ -9,19 +9,31 @@ let lang = 'ar';
 let catalogEntries = [];
 let lastProbe = null;
 let lastLauncherPkg = null;
+let selectedLauncherId = null;
+const selectedExtraAppIds = new Set();
+const selectedModeratePkgs = new Set();
+let logPollTimer = null;
 
 const I18N = {
   ar: {
     subtitle: 'محوّل ومسرّع تلفازات Android TV / Google TV بستايل Apple TV — آمن وقابل للاسترجاع',
+    statusReady: 'جاهز للفحص',
+    statusBusy: 'جارٍ التنفيذ...',
+    statusOk: 'تم بنجاح',
+    statusError: 'تنبيه / خطأ',
     localOnly: '127.0.0.1 فقط · جلسة محمية',
-    connectTitle: '1. الاتصال والفحص (قراءة فقط)',
+    connectTitle: 'الاتصال والفحص (قراءة فقط)',
     scanBtn: 'بحث تلقائي على الشبكة',
     probeBtn: 'فحص التلفاز الآن',
+    tvGuideSummary: 'كيف أفعّل تصحيح الشبكة / ADB على التلفاز؟ (خطوات سريعة)',
+    guide1: 'على التلفاز افتح: الإعدادات ← النظام ← حول (About) ← اضغط OK سبع مرات على رقم الإصدار (Build) حتى يظهر "أصبحت الآن مطوّراً".',
+    guide2: 'ارجع إلى الإعدادات ← خيارات المطور ← فعّل "تصحيح USB" و "تصحيح الشبكة / Wireless Debugging".',
+    guide3: 'تأكد أن التلفاز والحاسوب على نفس شبكة Wi-Fi، ثم اضغط "بحث تلقائي" أو أدخل عنوان IP التلفاز واضغط "فحص التلفاز" ووافق على نافذة السماح على شاشة التلفاز.',
     pairSummary: 'إقران لاسلكي لأجهزة Android 11+ (Wireless Debugging Pairing)',
     pairBtn: 'إقران واتصال',
-    catalogTitle: '2. الواجهة والتطبيقات (مثبّتة بـ SHA-256 وبصمة الشهادة)',
+    catalogTitle: 'الواجهة والتطبيقات (مثبّتة بـ SHA-256 وبصمة الشهادة)',
     extraAppsTitle: 'تطبيقات مفتوحة اختيارية (غير مؤشرة افتراضياً)',
-    tierTitle: '3. مستوى التنظيف والتسريع الآمن',
+    tierTitle: 'مستوى التنظيف والتسريع الآمن',
     tierLight: 'خفيف (Light)',
     tierLightDesc: 'بدون تعطيل اللانشر الأصلي، 0 حزم معطّلة، أنيميشن 0.5x + تنظيف الكاش 999G.',
     tierBalanced: 'متوازن — موصى به (Balanced)',
@@ -29,7 +41,8 @@ const I18N = {
     tierMax: 'أقصى سرعة (Max Speed)',
     tierMaxDesc: 'المتوازن + تعطيل التوصيات + نوافذ 0.0x مع إبقاء حركة التركيز 0.5x ناعمة.',
     moderateSummary: 'خيارات متقدمة: حزم Moderate (لا تُعطَّل تلقائياً — تتطلب موافقة يدوية)',
-    actionsTitle: '4. التنفيذ والتحقق والاسترجاع',
+    actionsTitle: 'التنفيذ والتحقق والاسترجاع',
+    clearLogBtn: 'مسح السجل',
     dryRunBtn: 'معاينة الأوامر (Dry-Run)',
     transformBtn: 'تحويل وتسريع التلفاز الآن',
     verifyRebootBtn: 'فحص بعد إعادة التشغيل',
@@ -41,15 +54,23 @@ const I18N = {
   },
   en: {
     subtitle: 'Safe, reversible Apple TV-style optimizer & launcher studio for Android TV / Google TV',
+    statusReady: 'Ready to Probe',
+    statusBusy: 'Working...',
+    statusOk: 'Completed',
+    statusError: 'Attention / Error',
     localOnly: '127.0.0.1 only · Token Protected',
-    connectTitle: '1. Connect & Read-Only Probe',
+    connectTitle: 'Connect & Read-Only Probe',
     scanBtn: 'Auto-Discover on LAN',
     probeBtn: 'Probe TV (Read-Only)',
+    tvGuideSummary: 'How to enable ADB / Wireless Debugging on your TV (3 quick steps)',
+    guide1: 'On your TV open Settings -> System -> About -> press OK 7 times on Build until Developer Mode is enabled.',
+    guide2: 'Go back to Settings -> Developer Options -> enable USB Debugging and/or Wireless Debugging.',
+    guide3: 'Ensure TV and PC share the same Wi-Fi, click Auto-Discover or enter TV IP, press Probe TV, and accept the Allow prompt on your TV.',
     pairSummary: 'Android 11+ Wireless Debugging Pairing',
     pairBtn: 'Pair & Connect',
-    catalogTitle: '2. Pinned Launcher & Apps (SHA-256 + Cert Verified)',
+    catalogTitle: 'Pinned Launcher & Apps (SHA-256 + Cert Verified)',
     extraAppsTitle: 'Optional Open-Source Apps (Unchecked by Default)',
-    tierTitle: '3. Safe Optimization Tier',
+    tierTitle: 'Safe Optimization Tier',
     tierLight: 'Light',
     tierLightDesc: 'Stock launcher untouched, 0 packages disabled, 0.5x scales + trim-caches 999G.',
     tierBalanced: 'Balanced (Recommended)',
@@ -57,7 +78,8 @@ const I18N = {
     tierMax: 'Max Speed',
     tierMaxDesc: 'Balanced + recommendations disabled + 0.0x window/transition while keeping 0.5x focus animations.',
     moderateSummary: 'Advanced: Moderate Packages (Never Auto-Disabled — Explicit Opt-In)',
-    actionsTitle: '4. Execute, Verify Reboot & Restore',
+    actionsTitle: 'Execute, Verify Reboot & Restore',
+    clearLogBtn: 'Clear Log',
     dryRunBtn: 'Preview Commands (Dry-Run)',
     transformBtn: 'Transform & Optimize TV Now',
     verifyRebootBtn: 'Verify After Reboot',
@@ -70,6 +92,17 @@ const I18N = {
 };
 
 const consoleEl = document.getElementById('outputConsole');
+const statusBadgeEl = document.getElementById('statusBadge');
+
+function setStatus(state) {
+  const dict = I18N[lang];
+  statusBadgeEl.className = `pill ${
+    state === 'busy' ? 'busy-pill' : state === 'error' ? 'error-pill' : state === 'ok' ? 'secure-pill' : 'idle-pill'
+  }`;
+  statusBadgeEl.textContent =
+    state === 'busy' ? dict.statusBusy : state === 'error' ? dict.statusError : state === 'ok' ? dict.statusOk : dict.statusReady;
+}
+
 function logLine(msg) {
   consoleEl.textContent += `\n${msg}`;
   consoleEl.scrollTop = consoleEl.scrollHeight;
@@ -92,6 +125,45 @@ async function api(path, method = 'GET', body) {
   return data;
 }
 
+function startLogPolling() {
+  stopLogPolling();
+  let seenCount = 0;
+  logPollTimer = window.setInterval(async () => {
+    try {
+      const data = await api('/api/logs');
+      const logs = Array.isArray(data.logs) ? data.logs : [];
+      if (logs.length > seenCount) {
+        for (const line of logs.slice(seenCount)) {
+          logLine(line);
+        }
+        seenCount = logs.length;
+      }
+    } catch {
+      // ignore transient poll errors
+    }
+  }, 900);
+}
+
+function stopLogPolling() {
+  if (logPollTimer !== null) {
+    window.clearInterval(logPollTimer);
+    logPollTimer = null;
+  }
+}
+
+function setBusy(busy) {
+  for (const id of ['scanBtn', 'pairBtn', 'probeBtn', 'dryRunBtn', 'transformBtn', 'verifyRebootBtn', 'restoreBtn']) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = busy;
+  }
+  if (busy) {
+    setStatus('busy');
+    startLogPolling();
+  } else {
+    stopLogPolling();
+  }
+}
+
 function applyI18n() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
@@ -108,8 +180,8 @@ function applyI18n() {
 function renderCatalog() {
   const launchersEl = document.getElementById('launchersList');
   const appsEl = document.getElementById('appsList');
-  launchersEl.innerHTML = '';
-  appsEl.innerHTML = '';
+  launchersEl.replaceChildren();
+  appsEl.replaceChildren();
 
   for (const e of catalogEntries) {
     const label = document.createElement('label');
@@ -118,7 +190,20 @@ function renderCatalog() {
     input.type = e.kind === 'launcher' ? 'radio' : 'checkbox';
     input.name = e.kind === 'launcher' ? 'launcher' : 'extraApp';
     input.value = e.id;
-    input.checked = Boolean(e.defaultSelected);
+
+    if (e.kind === 'launcher') {
+      input.checked = selectedLauncherId ? selectedLauncherId === e.id : Boolean(e.defaultSelected);
+      if (input.checked) selectedLauncherId = e.id;
+      input.addEventListener('change', () => {
+        if (input.checked) selectedLauncherId = e.id;
+      });
+    } else {
+      input.checked = selectedExtraAppIds.has(e.id);
+      input.addEventListener('change', () => {
+        if (input.checked) selectedExtraAppIds.add(e.id);
+        else selectedExtraAppIds.delete(e.id);
+      });
+    }
 
     const top = document.createElement('div');
     top.className = 'catalog-top';
@@ -131,7 +216,7 @@ function renderCatalog() {
     lic.textContent = e.openSource ? `Open Source · ${e.license}` : e.license;
     const pin = document.createElement('span');
     pin.className = 'badge verified';
-    pin.textContent = `SHA-256 + Cert Pinned`;
+    pin.textContent = 'SHA-256 + Cert Pinned';
     badges.append(lic, pin);
 
     const note = document.createElement('div');
@@ -183,6 +268,11 @@ function renderProbe(report) {
       cb.type = 'checkbox';
       cb.name = 'moderatePkg';
       cb.value = m.packageName;
+      cb.checked = selectedModeratePkgs.has(m.packageName);
+      cb.addEventListener('change', () => {
+        if (cb.checked) selectedModeratePkgs.add(m.packageName);
+        else selectedModeratePkgs.delete(m.packageName);
+      });
 
       const body = document.createElement('div');
       const strong = document.createElement('strong');
@@ -201,20 +291,17 @@ function renderProbe(report) {
   }
 }
 
-function setBusy(busy) {
-  for (const id of ['scanBtn', 'pairBtn', 'probeBtn', 'dryRunBtn', 'transformBtn', 'verifyRebootBtn', 'restoreBtn']) {
-    const el = document.getElementById(id);
-    if (el) el.disabled = busy;
-  }
-}
-
 function selectedValues() {
   const target = document.getElementById('tvTarget').value.trim();
   const tier = document.querySelector('input[name="tier"]:checked')?.value || 'balanced';
-  const launcherId = document.querySelector('input[name="launcher"]:checked')?.value;
-  const extraAppIds = [...document.querySelectorAll('input[name="extraApp"]:checked')].map((i) => i.value);
-  const moderateOptInPackages = [...document.querySelectorAll('input[name="moderatePkg"]:checked')].map((i) => i.value);
-  return { target, tier, launcherId, extraAppIds, moderateOptInPackages };
+  const launcherId = selectedLauncherId || document.querySelector('input[name="launcher"]:checked')?.value;
+  return {
+    target,
+    tier,
+    launcherId,
+    extraAppIds: [...selectedExtraAppIds],
+    moderateOptInPackages: [...selectedModeratePkgs],
+  };
 }
 
 document.getElementById('langToggle').addEventListener('click', () => {
@@ -222,18 +309,24 @@ document.getElementById('langToggle').addEventListener('click', () => {
   applyI18n();
 });
 
+document.getElementById('clearLogBtn').addEventListener('click', () => {
+  consoleEl.textContent = 'Log cleared.';
+});
+
 document.getElementById('scanBtn').addEventListener('click', async () => {
+  setBusy(true);
   try {
     logLine('Scanning LAN & mDNS services...');
     const res = await api('/api/discover', 'POST', {});
     const list = document.getElementById('discoveredList');
-    list.innerHTML = '';
+    list.replaceChildren();
     const hits = [
       ...res.mdns.filter((m) => m.serviceType === '_adb-tls-connect._tcp').map((m) => `${m.host}:${m.port}`),
       ...res.port5555,
     ];
     if (hits.length === 0) {
       logLine('No ADB devices discovered automatically. Enter TV IP manually or pair below.');
+      setStatus('ready');
       return;
     }
     for (const addr of [...new Set(hits)]) {
@@ -245,12 +338,17 @@ document.getElementById('scanBtn').addEventListener('click', async () => {
       list.append(btn);
     }
     logLine(`Discovered: ${hits.join(', ')}`);
+    setStatus('ok');
   } catch (err) {
     logLine(`[ERROR] ${err.message}`);
+    setStatus('error');
+  } finally {
+    setBusy(false);
   }
 });
 
 document.getElementById('pairBtn').addEventListener('click', async () => {
+  setBusy(true);
   try {
     const pairTarget = document.getElementById('pairTarget').value.trim();
     const pairCode = document.getElementById('pairCode').value.trim();
@@ -258,12 +356,17 @@ document.getElementById('pairBtn').addEventListener('click', async () => {
     const res = await api('/api/pair', 'POST', { pairTarget, pairCode });
     document.getElementById('tvTarget').value = res.target;
     logLine(`Paired & connected to ${res.target}`);
+    setStatus('ok');
   } catch (err) {
     logLine(`[ERROR] ${err.message}`);
+    setStatus('error');
+  } finally {
+    setBusy(false);
   }
 });
 
 document.getElementById('probeBtn').addEventListener('click', async () => {
+  setBusy(true);
   try {
     const target = document.getElementById('tvTarget').value.trim();
     logLine(`Probing ${target} (read-only)...`);
@@ -271,8 +374,12 @@ document.getElementById('probeBtn').addEventListener('click', async () => {
     lastProbe = res.report;
     renderProbe(res.report);
     logLine(`Probe complete: ${res.report.manufacturer} ${res.report.model} (${res.report.deviceId})`);
+    setStatus('ok');
   } catch (err) {
     logLine(`[ERROR] ${err.message}`);
+    setStatus('error');
+  } finally {
+    setBusy(false);
   }
 });
 
@@ -297,8 +404,10 @@ async function runAction(dryRun) {
     if (!dryRun && !res.rolledBack) {
       document.getElementById('securityModal').classList.remove('hidden');
     }
+    setStatus(res.rolledBack ? 'error' : 'ok');
   } catch (err) {
     logLine(`[ERROR] ${err.message}`);
+    setStatus('error');
   } finally {
     setBusy(false);
   }
@@ -308,6 +417,7 @@ document.getElementById('dryRunBtn').addEventListener('click', () => runAction(t
 document.getElementById('transformBtn').addEventListener('click', () => runAction(false));
 
 document.getElementById('verifyRebootBtn').addEventListener('click', async () => {
+  setBusy(true);
   try {
     const { target, launcherId } = selectedValues();
     const chosen = catalogEntries.find((e) => e.id === launcherId);
@@ -322,12 +432,17 @@ document.getElementById('verifyRebootBtn').addEventListener('click', async () =>
       deviceId: lastProbe.deviceId,
     });
     logLine(JSON.stringify(res, null, 2));
+    setStatus(res.ok ? 'ok' : 'error');
   } catch (err) {
     logLine(`[ERROR] ${err.message}`);
+    setStatus('error');
+  } finally {
+    setBusy(false);
   }
 });
 
 document.getElementById('restoreBtn').addEventListener('click', async () => {
+  setBusy(true);
   try {
     const target = document.getElementById('tvTarget').value.trim();
     if (!lastProbe?.deviceId) {
@@ -336,8 +451,12 @@ document.getElementById('restoreBtn').addEventListener('click', async () => {
     logLine(`Restoring device ${lastProbe.deviceId} back to original baseline...`);
     const res = await api('/api/restore', 'POST', { target, deviceId: lastProbe.deviceId, dryRun: false });
     logLine(JSON.stringify(res, null, 2));
+    setStatus(res.restored ? 'ok' : 'error');
   } catch (err) {
     logLine(`[ERROR] ${err.message}`);
+    setStatus('error');
+  } finally {
+    setBusy(false);
   }
 });
 
@@ -350,8 +469,10 @@ document.getElementById('closeModalBtn').addEventListener('click', () => {
     const data = await api('/api/catalog');
     catalogEntries = data.entries;
     applyI18n();
+    setStatus('ready');
     logLine(`Loaded ${catalogEntries.length} pinned catalog entries.`);
   } catch (err) {
+    setStatus('error');
     logLine(`[ERROR] ${err.message}`);
   }
 })();

@@ -38,10 +38,6 @@ export async function loadProfilesForDevice(
     const raw = await fs.readFile(path.join(profilesDir, file), 'utf8');
     const profile = JSON.parse(raw) as DebloatProfile;
 
-    if (profile.id === 'google_tv' && !hasLauncherX && normalizedMfg !== 'google') {
-      // Still include generic google bloat if google packages exist, handled via package intersection
-    }
-
     const matchesWildcard = profile.matchesManufacturers.includes('*');
     const matchesMfg = profile.matchesManufacturers.some(
       (m) => m !== '*' && normalizedMfg.includes(m.toLowerCase()),

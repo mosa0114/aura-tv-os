@@ -47,9 +47,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.margantcovka.tvlauncher.R
 import io.github.margantcovka.tvlauncher.data.Catalog
@@ -115,6 +117,7 @@ fun HomeScreen(
         ?: sections.firstOrNull()?.second?.firstOrNull()
 
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val bringIntoView = remember(density) {
         RowAnchoredBringIntoView(
             isFirstRow = { focusedKey == null || focusedKey in currentFirstRow },
@@ -180,8 +183,8 @@ fun HomeScreen(
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent event.key != Key.Back
                 if (event.nativeKeyEvent.repeatCount > 0 && event.key in confirmKeys) return@onPreviewKeyEvent true
                 when (event.key) {
-                    Key.DirectionLeft -> shift(-1, clamp = false)
-                    Key.DirectionRight -> shift(1, clamp = false)
+                    Key.DirectionLeft -> shift(if (isRtl) 1 else -1, clamp = false)
+                    Key.DirectionRight -> shift(if (isRtl) -1 else 1, clamp = false)
                     Key.DirectionUp -> shift(-Tokens.columns, clamp = true)
                     Key.DirectionDown -> shift(Tokens.columns, clamp = true)
                     in confirmKeys -> finishMove(save = true)
@@ -283,6 +286,9 @@ fun HomeScreen(
                     add(MenuOption(pinLabel) {
                         menuTile = null
                         onTogglePin(tile)
+                        if (!isPinned) {
+                            scope.launch { gridState.animateScrollToItem(0) }
+                        }
                         focus(tile.key)
                     })
                 }

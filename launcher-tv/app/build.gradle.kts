@@ -61,11 +61,21 @@ android {
 }
 
 gradle.taskGraph.whenReady {
-    val buildingRelease = allTasks.any { it.name.contains("Release", ignoreCase = true) && it.name.contains("assemble", ignoreCase = true) }
-    if (buildingRelease && !hasReleaseSigning) {
-        throw GradleException(
-            "Release signing secrets missing! Set KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD before building a signed Release APK."
-        )
+    val buildingRelease = allTasks.any {
+        it.name.contains("Release", ignoreCase = true) &&
+            (it.name.contains("assemble", ignoreCase = true) ||
+                it.name.contains("bundle", ignoreCase = true) ||
+                it.name.contains("package", ignoreCase = true))
+    }
+    if (buildingRelease) {
+        if (!hasReleaseSigning) {
+            throw GradleException(
+                "Release signing secrets missing! Set KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD before building a signed Release APK."
+            )
+        }
+        if (!file(releaseKeystorePath!!).exists()) {
+            throw GradleException("KEYSTORE_PATH does not exist: $releaseKeystorePath")
+        }
     }
 }
 

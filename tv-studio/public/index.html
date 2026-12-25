@@ -10,13 +10,14 @@
   <div class="shell">
     <header class="topbar">
       <div class="brand">
-        <span class="dot"></span>
+        <span class="brand-mark" aria-hidden="true"></span>
         <div>
           <h1>AuraTV Studio</h1>
           <p class="subtitle" data-i18n="subtitle">محوّل ومسرّع تلفازات Android TV / Google TV بستايل Apple TV — آمن وقابل للاسترجاع</p>
         </div>
       </div>
       <div class="topbar-actions">
+        <span id="statusBadge" class="pill idle-pill" data-i18n="statusReady">جاهز للفحص</span>
         <span class="pill secure-pill" data-i18n="localOnly">127.0.0.1 فقط · جلسة محمية</span>
         <button id="langToggle" class="btn ghost" type="button">English</button>
       </div>
@@ -26,7 +27,10 @@
       <!-- Step 1: Connect & Read-Only Probe -->
       <section class="card">
         <div class="card-head">
-          <h2 data-i18n="connectTitle">1. الاتصال والفحص (قراءة فقط)</h2>
+          <div class="step-title">
+            <span class="step-num">1</span>
+            <h2 data-i18n="connectTitle">الاتصال والفحص (قراءة فقط)</h2>
+          </div>
           <button id="scanBtn" class="btn secondary" type="button" data-i18n="scanBtn">بحث تلقائي على الشبكة</button>
         </div>
 
@@ -34,6 +38,15 @@
           <input id="tvTarget" type="text" placeholder="192.168.1.45 أو 192.168.1.45:41289" dir="ltr" />
           <button id="probeBtn" class="btn primary" type="button" data-i18n="probeBtn">فحص التلفاز الآن</button>
         </div>
+
+        <details class="expander">
+          <summary data-i18n="tvGuideSummary">كيف أفعّل تصحيح الشبكة / ADB على التلفاز؟ (خطوات سريعة)</summary>
+          <ol class="guide-steps">
+            <li data-i18n="guide1">على التلفاز افتح: الإعدادات ← النظام ← حول (About) ← اضغط OK سبع مرات على رقم الإصدار (Build) حتى يظهر "أصبحت الآن مطوّراً".</li>
+            <li data-i18n="guide2">ارجع إلى الإعدادات ← خيارات المطور ← فعّل "تصحيح USB" و "تصحيح الشبكة / Wireless Debugging".</li>
+            <li data-i18n="guide3">تأكد أن التلفاز والحاسوب على نفس شبكة Wi-Fi، ثم اضغط "بحث تلقائي" أو أدخل عنوان IP التلفاز واضغط "فحص التلفاز" ووافق على نافذة السماح على شاشة التلفاز.</li>
+          </ol>
+        </details>
 
         <details class="expander">
           <summary data-i18n="pairSummary">إقران لاسلكي لأجهزة Android 11+ (Wireless Debugging Pairing)</summary>
@@ -51,7 +64,10 @@
       <!-- Step 2: Pinned Verified Launcher & Apps Catalog -->
       <section class="card">
         <div class="card-head">
-          <h2 data-i18n="catalogTitle">2. الواجهة والتطبيقات (مثبّتة بـ SHA-256 وبصمة الشهادة)</h2>
+          <div class="step-title">
+            <span class="step-num">2</span>
+            <h2 data-i18n="catalogTitle">الواجهة والتطبيقات (مثبّتة بـ SHA-256 وبصمة الشهادة)</h2>
+          </div>
         </div>
         <div id="launchersList" class="catalog-grid"></div>
         <h3 class="subhead" data-i18n="extraAppsTitle">تطبيقات مفتوحة اختيارية (غير مؤشرة افتراضياً)</h3>
@@ -61,7 +77,10 @@
       <!-- Step 3: Optimization Tier & Moderate Opt-In -->
       <section class="card">
         <div class="card-head">
-          <h2 data-i18n="tierTitle">3. مستوى التنظيف والتسريع الآمن</h2>
+          <div class="step-title">
+            <span class="step-num">3</span>
+            <h2 data-i18n="tierTitle">مستوى التنظيف والتسريع الآمن</h2>
+          </div>
         </div>
         <div class="tier-grid">
           <label class="tier-option">
@@ -90,7 +109,11 @@
       <!-- Step 4: Execute, Verify Reboot, Restore -->
       <section class="card actions-card">
         <div class="card-head">
-          <h2 data-i18n="actionsTitle">4. التنفيذ والتحقق والاسترجاع</h2>
+          <div class="step-title">
+            <span class="step-num">4</span>
+            <h2 data-i18n="actionsTitle">التنفيذ والتحقق والاسترجاع</h2>
+          </div>
+          <button id="clearLogBtn" class="btn ghost small" type="button" data-i18n="clearLogBtn">مسح السجل</button>
         </div>
         <div class="action-bar">
           <button id="dryRunBtn" class="btn secondary" type="button" data-i18n="dryRunBtn">معاينة الأوامر (Dry-Run)</button>
@@ -109,7 +132,7 @@
       <h3 data-i18n="modalTitle">تم التحويل بنجاح — خطوة أمان مهمة</h3>
       <p data-i18n="modalBody">
         بعد التأكد من عمل الواجهة الجديدة (وفحصها بعد إعادة تشغيل التلفاز)، يرجى الدخول إلى
-        <strong>إعدادات التلفاز ← خيارات المطور</strong> وإيقاف <strong>تصحيح الشبكة / USB Debugging</strong>
+        إعدادات التلفاز ← خيارات المطور وإيقاف تصحيح الشبكة / USB Debugging
         لحماية التلفاز على شبكتك المنزلية.
       </p>
       <button id="closeModalBtn" class="btn primary" type="button" data-i18n="modalOk">فهمت، إغلاق</button>

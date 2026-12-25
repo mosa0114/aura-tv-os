@@ -55,9 +55,9 @@ class MainActivity : ComponentActivity() {
     private var shortcuts by mutableStateOf<List<ResolvedShortcut>>(emptyList())
 
     override fun attachBaseContext(newBase: Context) {
-        val savedLang = LauncherPrefs(newBase).language()
+        val savedLang = runCatching { LauncherPrefs(newBase).language() }.getOrDefault(AuraLanguage.SYSTEM)
         val wrapped = when (savedLang) {
-            AuraLanguage.AR -> wrapLocale(newBase, Locale("ar"))
+            AuraLanguage.AR -> wrapLocale(newBase, Locale.forLanguageTag("ar"))
             AuraLanguage.EN -> wrapLocale(newBase, Locale.ENGLISH)
             AuraLanguage.SYSTEM -> newBase
         }

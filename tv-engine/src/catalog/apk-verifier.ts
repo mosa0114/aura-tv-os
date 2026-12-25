@@ -125,6 +125,7 @@ export function extractApkV2V3CertSha256FromBuffer(buf: Buffer): string {
   const pairsEnd = magicStart - 8;
   let v2Cert: Buffer | null = null;
   let v3Cert: Buffer | null = null;
+  let v31Cert: Buffer | null = null;
 
   while (offset + 12 <= pairsEnd) {
     const pairLen = Number(buf.readBigUInt64LE(offset));
@@ -136,14 +137,16 @@ export function extractApkV2V3CertSha256FromBuffer(buf: Buffer): string {
     const value = buf.subarray(offset + 4, offset + pairLen);
     offset += pairLen;
 
-    if (id === APK_SIGNATURE_SCHEME_V3_ID || id === APK_SIGNATURE_SCHEME_V31_ID) {
+    if (id === APK_SIGNATURE_SCHEME_V31_ID) {
+      v31Cert = extractCertFromSignersBlock(value, true);
+    } else if (id === APK_SIGNATURE_SCHEME_V3_ID) {
       v3Cert = extractCertFromSignersBlock(value, true);
     } else if (id === APK_SIGNATURE_SCHEME_V2_ID) {
       v2Cert = extractCertFromSignersBlock(value, false);
     }
   }
 
-  const chosen = v3Cert ?? v2Cert;
+  const chosen = v31Cert ?? v3Cert ?? v2Cert;
   if (!chosen) {
     throw new Error('No v2/v3 signing certificate found in APK Signing Block');
   }
@@ -194,14 +197,14 @@ export async function verifyApkIntegrity(
   return { ok: true, actualSha256, actualCertSha256 };
 }
 
-export function defaultHttpFetcher(url: string, dest: string, maxRedirects = 5): Promise<void> {
+export function defaultHttpFetcher(url: string, dest: string, maxRedirects = 5, timeoutMs = 45_000): Promise<void> {
   return new Promise((resolve, reject) => {
     const req = https.get(url, { headers: { 'User-Agent': 'AuraTV-Studio/1.0' } }, (res) => {
       const status = res.statusCode ?? 0;
       if (status >= 300 && status < 400 && res.headers.location && maxRedirects > 0) {
         res.resume();
         const nextUrl = new URL(res.headers.location, url).toString();
-        defaultHttpFetcher(nextUrl, dest, maxRedirects - 1).then(resolve, reject);
+        defaultHttpFetcher(nextUrl, dest, maxRedirects - 1, timeoutMs).then(resolve, reject);
         return;
       }
       if (status !== 200) {
@@ -210,12 +213,19 @@ export function defaultHttpFetcher(url: string, dest: string, maxRedirects = 5):
         return;
       }
       const ws = createWriteStream(dest);
+      res.on('error', (err) => {
+        ws.destroy();
+        reject(err);
+      });
       res.pipe(ws);
       ws.on('finish', () => ws.close(() => resolve()));
       ws.on('error', (err) => {
         ws.destroy();
         reject(err);
       });
+    });
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error(`Timeout after ${timeoutMs}ms downloading ${url}`));
     });
     req.on('error', reject);
   });

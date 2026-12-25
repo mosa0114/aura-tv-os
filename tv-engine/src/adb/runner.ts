@@ -91,14 +91,14 @@ export async function resolveAdbBinary(toolsDir: string): Promise<string | null>
   return null;
 }
 
-function downloadFile(url: string, dest: string, maxRedirects = 5): Promise<void> {
+function downloadFile(url: string, dest: string, maxRedirects = 5, timeoutMs = 45_000): Promise<void> {
   return new Promise((resolve, reject) => {
     const req = https.get(url, (res) => {
       const status = res.statusCode ?? 0;
       if (status >= 300 && status < 400 && res.headers.location && maxRedirects > 0) {
         res.resume();
         const nextUrl = new URL(res.headers.location, url).toString();
-        downloadFile(nextUrl, dest, maxRedirects - 1).then(resolve, reject);
+        downloadFile(nextUrl, dest, maxRedirects - 1, timeoutMs).then(resolve, reject);
         return;
       }
       if (status !== 200) {
@@ -107,12 +107,19 @@ function downloadFile(url: string, dest: string, maxRedirects = 5): Promise<void
         return;
       }
       const ws = createWriteStream(dest);
+      res.on('error', (err) => {
+        ws.destroy();
+        reject(err);
+      });
       res.pipe(ws);
       ws.on('finish', () => ws.close(() => resolve()));
       ws.on('error', (err) => {
         ws.destroy();
         reject(err);
       });
+    });
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error(`Timeout after ${timeoutMs}ms downloading ${url}`));
     });
     req.on('error', reject);
   });
