@@ -1,0 +1,33 @@
+{
+  "id": "aosp_generic",
+  "name": "Generic AOSP / Budget Smart TV Bloatware",
+  "matchesManufacturers": ["*"],
+  "packages": [
+    {
+      "packageName": "com.android.calendar",
+      "tier": "safe",
+      "labelAr": "تطبيق التقويم غير المستخدم على التلفاز",
+      "labelEn": "AOSP Calendar"
+    },
+    {
+      "packageName": "com.android.contacts",
+      "tier": "safe",
+      "labelAr": "تطبيق جهات الاتصال غير المستخدم",
+      "labelEn": "AOSP Contacts"
+    },
+    {
+      "packageName": "com.android.email",
+      "tier": "safe",
+      "labelAr": "تطبيق البريد القديم",
+      "labelEn": "AOSP Email"
+    },
+    {
+      "packageName": "com.android.gallery3d",
+      "tier": "moderate",
+      "labelAr": "معرض الصور القديم",
+      "labelEn": "AOSP Gallery3D",
+      "warningAr": "يخفي معرض الصور الافتراضي على تلفازات AOSP.",
+      "warningEn": "Disables stock AOSP photo gallery."
+    }
+  ]
+}

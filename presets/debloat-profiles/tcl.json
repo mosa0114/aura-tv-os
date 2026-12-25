@@ -1,0 +1,47 @@
+{
+  "id": "tcl",
+  "name": "TCL Smart TV Bloatware",
+  "matchesManufacturers": ["tcl", "tct", "ffalcon", "thomson"],
+  "packages": [
+    {
+      "packageName": "com.tcl.partnercustomizer",
+      "tier": "safe",
+      "labelAr": "مخصّص إعلانات وتطبيقات شركاء TCL",
+      "labelEn": "TCL Partner Customizer"
+    },
+    {
+      "packageName": "com.tcl.bi",
+      "tier": "safe",
+      "labelAr": "خدمة جمع البيانات والتحليلات من TCL",
+      "labelEn": "TCL Business Intelligence Telemetry"
+    },
+    {
+      "packageName": "com.tcl.usercenter",
+      "tier": "safe",
+      "labelAr": "مركز حسابات وعروض TCL",
+      "labelEn": "TCL User Center"
+    },
+    {
+      "packageName": "com.tcl.tvplus",
+      "tier": "safe",
+      "labelAr": "خدمة القنوات الإعلانية TCL Channel / TV+",
+      "labelEn": "TCL TV+ Ad-Supported Channels"
+    },
+    {
+      "packageName": "com.tcl.versionUpdateApp",
+      "tier": "moderate",
+      "labelAr": "تحديثات تطبيقات TCL التلقائية",
+      "labelEn": "TCL App Version Updater",
+      "warningAr": "يوقف إشعارات تحديث تطبيقات TCL المدمجة (تحديث النظام الرسمي يبقى يعمل).",
+      "warningEn": "Stops bundled TCL app update prompts."
+    },
+    {
+      "packageName": "com.tcl.guard",
+      "tier": "moderate",
+      "labelAr": "تطبيق Safety Guard من TCL",
+      "labelEn": "TCL Safety Guard Cleaner",
+      "warningAr": "أداة تنظيف TCL المدمجة (أحياناً تستهلك رام بالخلفية).",
+      "warningEn": "TCL bundled cleaner utility that runs background checks."
+    }
+  ]
+}

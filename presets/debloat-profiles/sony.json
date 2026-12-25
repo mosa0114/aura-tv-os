@@ -1,0 +1,33 @@
+{
+  "id": "sony",
+  "name": "Sony Bravia Bloatware & Analytics",
+  "matchesManufacturers": ["sony"],
+  "packages": [
+    {
+      "packageName": "com.sony.dtv.braviasyncservice",
+      "tier": "moderate",
+      "labelAr": "خدمة Bravia Sync (HDMI-CEC من سوني)",
+      "labelEn": "Sony Bravia Sync Service",
+      "warningAr": "لا تعطّلها إذا كنت تتحكم بجهاز Soundbar أو PlayStation بريموت التلفاز.",
+      "warningEn": "Keep enabled if using HDMI-CEC with a Soundbar or PlayStation."
+    },
+    {
+      "packageName": "com.sony.dtv.demomode",
+      "tier": "safe",
+      "labelAr": "وضع العرض الدعائي للمتاجر (Demo Mode)",
+      "labelEn": "Sony Retail Demo Mode"
+    },
+    {
+      "packageName": "com.sony.dtv.recommendationservice",
+      "tier": "safe",
+      "labelAr": "خدمة توصيات سوني في الخلفية",
+      "labelEn": "Sony Recommendation Service"
+    },
+    {
+      "packageName": "com.sony.snei.np.android.account",
+      "tier": "safe",
+      "labelAr": "خدمة حسابات سوني الدعائية",
+      "labelEn": "Sony Entertainment Network Account"
+    }
+  ]
+}

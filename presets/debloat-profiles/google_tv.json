@@ -1,0 +1,67 @@
+{
+  "id": "google_tv",
+  "name": "Google TV Core Bloat & Telemetry",
+  "matchesManufacturers": ["*"],
+  "packages": [
+    {
+      "packageName": "com.google.android.feedback",
+      "tier": "safe",
+      "labelAr": "تقارير أعطال Google (Telemetry)",
+      "labelEn": "Google Market Feedback Agent"
+    },
+    {
+      "packageName": "com.google.android.partnersetup",
+      "tier": "safe",
+      "labelAr": "إعداد الشركاء الدعائي من Google",
+      "labelEn": "Google Partner Setup"
+    },
+    {
+      "packageName": "com.google.android.syncadapters.calendar",
+      "tier": "safe",
+      "labelAr": "مزامنة التقويم غير المستخدمة على التلفاز",
+      "labelEn": "Google Calendar Sync Adapter"
+    },
+    {
+      "packageName": "com.google.android.syncadapters.contacts",
+      "tier": "safe",
+      "labelAr": "مزامنة جهات الاتصال غير المستخدمة على التلفاز",
+      "labelEn": "Google Contacts Sync Adapter"
+    },
+    {
+      "packageName": "com.google.android.videos",
+      "tier": "safe",
+      "labelAr": "تطبيق Google Play Movies الدعائي",
+      "labelEn": "Google Play Movies & TV"
+    },
+    {
+      "packageName": "com.google.android.play.games",
+      "tier": "safe",
+      "labelAr": "ألعاب Google Play المسبقة",
+      "labelEn": "Google Play Games"
+    },
+    {
+      "packageName": "com.google.android.youtube.tvmusic",
+      "tier": "moderate",
+      "labelAr": "تطبيق YouTube Music المدمج",
+      "labelEn": "YouTube Music for TV",
+      "warningAr": "سيتم إخفاء تطبيق YouTube Music المدمج إن كنت تستخدمه.",
+      "warningEn": "Disables built-in YouTube Music app."
+    },
+    {
+      "packageName": "com.google.android.katniss",
+      "tier": "moderate",
+      "labelAr": "البحث الصوتي ومساعد Google Assistant",
+      "labelEn": "Google Assistant / Voice Search",
+      "warningAr": "تعطيل هذه الحزمة يوقف زر الميكروفون والبحث الصوتي في الريموت.",
+      "warningEn": "Disables remote microphone button and Google Voice Search."
+    },
+    {
+      "packageName": "com.google.android.backdrop",
+      "tier": "moderate",
+      "labelAr": "شاشة التوقف المحيطة (Ambient Mode)",
+      "labelEn": "Google TV Ambient Mode Backdrop",
+      "warningAr": "يوقف شاشة التوقف المحيطة بالصور من Google.",
+      "warningEn": "Disables Google Ambient Mode screensaver."
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "xiaomi",
+  "name": "Xiaomi / Mi TV / Mi Box Bloatware",
+  "matchesManufacturers": ["xiaomi", "mitv", "redmi", "poco"],
+  "packages": [
+    {
+      "packageName": "com.mitv.tvhome.atv",
+      "tier": "safe",
+      "labelAr": "واجهة PatchWall الثقيلة من شاومي",
+      "labelEn": "Xiaomi PatchWall Home"
+    },
+    {
+      "packageName": "com.xiaomi.mitv.tvpush.tvpushservice",
+      "tier": "safe",
+      "labelAr": "خدمة الإشعارات الإعلانية لشاومي",
+      "labelEn": "Xiaomi TV Push Ad Service"
+    },
+    {
+      "packageName": "com.xiaomi.mibox.gamecenter",
+      "tier": "safe",
+      "labelAr": "مركز ألعاب شاومي الدعائي",
+      "labelEn": "Xiaomi Game Center"
+    },
+    {
+      "packageName": "com.xiaomi.mitv.updateservice",
+      "tier": "moderate",
+      "labelAr": "خدمة تحديثات تطبيقات شاومي",
+      "labelEn": "Xiaomi App Update Service",
+      "warningAr": "يوقف التحديث التلقائي لتطبيقات شاومي المثبتة مسبقاً.",
+      "warningEn": "Stops automatic updates for preinstalled Xiaomi apps."
+    }
+  ]
+}

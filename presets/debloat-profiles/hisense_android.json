@@ -1,0 +1,21 @@
+{
+  "id": "hisense_android",
+  "name": "Hisense Android TV Bloatware",
+  "matchesManufacturers": ["hisense", "toshiba"],
+  "packages": [
+    {
+      "packageName": "com.hisense.tv.adservice",
+      "tier": "safe",
+      "labelAr": "خدمة إعلانات Hisense",
+      "labelEn": "Hisense Ad Service"
+    },
+    {
+      "packageName": "com.hisense.vidaaassistant",
+      "tier": "moderate",
+      "labelAr": "المساعد الصوتي لـ Hisense",
+      "labelEn": "Hisense Voice Assistant",
+      "warningAr": "يوقف المساعد الصوتي المدمج من Hisense.",
+      "warningEn": "Disables built-in Hisense voice assistant."
+    }
+  ]
+}

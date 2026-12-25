@@ -1,0 +1,25 @@
+{
+  "id": "philips",
+  "name": "Philips / TP Vision Android TV Bloatware",
+  "matchesManufacturers": ["philips", "tpv", "tp vision"],
+  "packages": [
+    {
+      "packageName": "org.droidtv.nettvmarket",
+      "tier": "safe",
+      "labelAr": "متجر تطبيقات Philips المكرّر",
+      "labelEn": "Philips App Gallery"
+    },
+    {
+      "packageName": "org.droidtv.eum",
+      "tier": "safe",
+      "labelAr": "دليل المستخدم الإلكتروني المدمج",
+      "labelEn": "Philips Built-in User Manual"
+    },
+    {
+      "packageName": "org.droidtv.demo",
+      "tier": "safe",
+      "labelAr": "وضع العرض الدعائي للمتاجر",
+      "labelEn": "Philips Retail Demo"
+    }
+  ]
+}

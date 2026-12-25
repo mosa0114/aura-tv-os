@@ -1,0 +1,39 @@
+{
+  "id": "android_tv_generic",
+  "name": "Android TV Generic Bloat & Analytics",
+  "matchesManufacturers": ["*"],
+  "packages": [
+    {
+      "packageName": "com.android.dreams.basic",
+      "tier": "safe",
+      "labelAr": "شاشات التوقف الأساسية القديمة",
+      "labelEn": "Basic Daydream Screensavers"
+    },
+    {
+      "packageName": "com.android.printspooler",
+      "tier": "safe",
+      "labelAr": "خدمة الطباعة غير المستخدمة على التلفاز",
+      "labelEn": "Android Print Spooler"
+    },
+    {
+      "packageName": "com.android.providers.partnerbookmarks",
+      "tier": "safe",
+      "labelAr": "إشارات الشركاء الدعائية",
+      "labelEn": "Partner Bookmarks Provider"
+    },
+    {
+      "packageName": "com.google.android.tv.bugreportsender",
+      "tier": "safe",
+      "labelAr": "مرسل تقارير الأخطاء في الخلفية",
+      "labelEn": "Android TV Bug Report Sender"
+    },
+    {
+      "packageName": "com.google.android.marvin.talkback",
+      "tier": "moderate",
+      "labelAr": "قارئ الشاشة TalkBack",
+      "labelEn": "Android Accessibility Suite (TalkBack)",
+      "warningAr": "لا تعطّلها إذا كان أحد أفراد الأسرة يستخدم القراءة الصوتية للشاشة.",
+      "warningEn": "Keep enabled if anyone uses screen-reader accessibility features."
+    }
+  ]
+}
