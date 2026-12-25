@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.tools/
+.cache/
+backups/
+*.jks
+*.keystore
+*.p12
+.env
+.env.*
+launcher-tv/.gradle/
+launcher-tv/local.properties
+launcher-tv/app/build/
+launcher-tv/build/
+.superpowers/
