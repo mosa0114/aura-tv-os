@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25",
+  "policyNote": "Every APK is strictly pinned by version, SHA-256 file digest, and APK Signature Scheme v2/v3 certificate SHA-256 fingerprint. Never auto-fetches /releases/latest.",
+  "entries": [
+    {
+      "id": "margantcovka-tv",
+      "name": "AndroidTV Launcher (Apple TV Style — Phase 2 Open-Source Default)",
+      "kind": "launcher",
+      "packageName": "io.github.margantcovka.tvlauncher",
+      "homeActivity": "io.github.margantcovka.tvlauncher/.MainActivity",
+      "version": "0.3.0",
+      "license": "MIT",
+      "openSource": true,
+      "defaultSelected": true,
+      "url": "https://github.com/margantcovka/androidtv-launcher/releases/download/v0.3.0/tv-launcher.apk",
+      "sha256": "c6c72e8dd66c520e8f154edd42b0e9f45c441fa329ac69a4d044ce024aa9304c",
+      "certSha256": "605e5508941b410a7323691241f275d8d54c7f145bda0ea3b86c8e28a2e96bf7",
+      "notesAr": "لانشر مفتوح المصدر بستايل Apple TV خفيف جداً (الافتراضي المؤقت لحين توقيع وبناء AuraTV Launcher v1.0.0 عبر GitHub Actions).",
+      "notesEn": "Lightweight open-source Apple TV-style launcher (temporary Phase 2 default until AuraTV Launcher v1.0.0 is signed & released via GitHub Actions)."
+    },
+    {
+      "id": "hume-launcher",
+      "name": "Hume Launcher (tvOS Style)",
+      "kind": "launcher",
+      "packageName": "com.petrobot.hume",
+      "homeActivity": "com.petrobot.hume/.MainActivity",
+      "version": "7.8",
+      "license": "Open Source",
+      "openSource": true,
+      "defaultSelected": false,
+      "url": "https://github.com/petrobot-admin/hume-launcher/releases/download/v7.8/HumeLauncher-7.8.apk",
+      "sha256": "6847e669ef0963e16aae5c2a43770cab5cfc07e004af179ca896062c04cac627",
+      "certSha256": "73b379f0197d06212d16fb96b21cc3c4b5503e4677b40609c733d46983f1a0b7",
+      "notesAr": "لانشر مفتوح المصدر مستوحى من tvOS مع Dock زجاجي وخفيف للأجهزة المتوسطة.",
+      "notesEn": "Open-source tvOS-inspired launcher with glass dock for Android TV."
+    },
+    {
+      "id": "projectivy",
+      "name": "Projectivy Launcher (Closed Source / Freemium)",
+      "kind": "launcher",
+      "packageName": "com.spocky.projengmenu",
+      "homeActivity": "com.spocky.projengmenu/.ui.home.MainActivity",
+      "version": "4.74",
+      "license": "Proprietary / Freemium",
+      "openSource": false,
+      "defaultSelected": false,
+      "url": "https://github.com/spocky/miproja1/releases/download/4.74/ProjectivyLauncher-4.74-c101-xda-release.apk",
+      "sha256": "754b13d8ed9cf12d1b42c99c0e79c41a61e4516ec36d0710ce3d8f6283e509fc",
+      "certSha256": "f6697bf4082ee97511e4de07863193884a015b7ab5860430321bda1042b0aadd",
+      "notesAr": "تنبيه: ليس مفتوح المصدر ويحتوي ميزات مدفوعة (Freemium) — خيار اختياري فقط.",
+      "notesEn": "Notice: Closed-source / freemium with paid Premium features — optional opt-in only."
+    },
+    {
+      "id": "smarttube",
+      "name": "SmartTube Stable (YouTube Client — Post-Key-Rotation)",
+      "kind": "app",
+      "packageName": "com.teamsmart.videomanager.tv",
+      "version": "32.99s",
+      "license": "GPL-3.0",
+      "openSource": true,
+      "defaultSelected": false,
+      "url": "https://github.com/yuliskov/SmartTube/releases/download/32.99s/SmartTube_stable_32.99_universal.apk",
+      "sha256": "d488c752e1b44b04dcc0e557603ffbd45515840709aff853786da20e3b0342ff",
+      "certSha256": "109735aa24fe85e2e1623ebb3b1ecc4bf4263f4c6374e4411d646bfa2eda482a",
+      "notesAr": "عميل يوتيوب مفتوح المصدر بدون إعلانات — غير مؤشر افتراضياً ومثبّت ببصمة شهادة التوقيع الجديدة بعد تدوير المفاتيح.",
+      "notesEn": "Open-source ad-free YouTube client — unchecked by default, pinned to post-key-rotation signing certificate."
+    }
+  ]
+}
