@@ -38,11 +38,12 @@ jobs:
         working-directory: launcher-tv
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - name: Accept preinstalled Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
       - name: Make gradlew executable
         run: chmod +x ./gradlew
       - name: Run unit tests, lint, and assembleDebug
@@ -86,11 +87,12 @@ jobs:
             echo "Refusing to fall back to a dev/debug keystore. See docs/SIGNING_AND_BENCHMARK.md."
             exit 1
           fi
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - name: Accept preinstalled Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
       - name: Decode release keystore into runner temp dir
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
