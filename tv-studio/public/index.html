@@ -59,6 +59,8 @@
 
         <div id="discoveredList" class="chips"></div>
         <div id="probeCard" class="probe-summary hidden"></div>
+        <div id="vitalsCard" class="vitals-row hidden"></div>
+        <div id="accessCard" class="access-card hidden"></div>
       </section>
 
       <!-- Step 2: Pinned Verified Launcher & Apps Catalog -->
@@ -125,20 +127,29 @@
         </details>
       </section>
 
-      <!-- Step 5: Fast Phone Remote & Quick-Cast Bridge -->
+      <!-- Step 5: Fast Phone Remote & Quick-Cast Bridge (ADB + Zero-ADB Protocol v2 + QR) -->
       <section class="card">
         <div class="card-head">
           <div class="step-title">
             <span class="step-num">5</span>
-            <h2 data-i18n="phoneTitle">ربط الهاتف السريع بالتلفاز (ريموت باللمس + كيبورد + إرسال روابط بدون تطبيق)</h2>
+            <h2 data-i18n="phoneTitle">ربط الهاتف السريع بالتلفاز (QR فوري + Protocol v2 بدون ADB + ريموت باللمس)</h2>
           </div>
           <div class="row">
-            <button id="startRemoteBtn" class="btn primary" type="button" data-i18n="startRemoteBtn">تفعيل ربط الهاتف الآن</button>
+            <button id="startRemoteBtn" class="btn primary" type="button" data-i18n="startRemoteBtn">تفعيل ربط الهاتف (ADB)</button>
+            <button id="startRemoteV2Btn" class="btn secondary" type="button" data-i18n="startRemoteV2Btn">ربط بدون ADB (Protocol v2)</button>
             <button id="stopRemoteBtn" class="btn ghost hidden" type="button" data-i18n="stopRemoteBtn">إيقاف الربط</button>
           </div>
         </div>
-        <p class="subtitle" data-i18n="phoneDesc">افتح الرابط من متصفح iPhone أو Android على نفس الواي فاي للتحكم بالتلفاز باللمس والكتابة السريعة وإرسال روابط YouTube بضغطة زر (محمي برمز PIN من 6 أرقام).</p>
-        <div id="phoneRemoteBox" class="probe-summary hidden"></div>
+        <p class="subtitle" data-i18n="phoneDesc">امسح رمز QR بكاميرا iPhone أو Android على نفس الواي فاي للتحكم باللمس والكتابة وإرسال روابط YouTube (مع خيار الإقران ببروتوكول Google TV v2 الذي يعمل حتى بعد إطفاء خيارات المطور).</p>
+        <details class="expander">
+          <summary data-i18n="v2PairSummary">إقران لمرة واحدة ببروتوكول Google TV v2 (يعمل بدون ADB للأبد)</summary>
+          <div class="row mt">
+            <button id="v2PairStartBtn" class="btn secondary" type="button" data-i18n="v2PairStartBtn">إظهار كود الإقران على التلفاز</button>
+            <input id="v2PairCode" type="text" placeholder="كود الـ 6 أحرف من الشاشة (مثل A1B2C3)" dir="ltr" />
+            <button id="v2PairConfirmBtn" class="btn primary" type="button" data-i18n="v2PairConfirmBtn">تأكيد الإقران</button>
+          </div>
+        </details>
+        <div id="phoneRemoteBox" class="remote-qr-box hidden"></div>
       </section>
 
       <!-- Step 4: Execute, Verify Reboot, Restore -->

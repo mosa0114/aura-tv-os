@@ -48,8 +48,11 @@ private sealed interface ControlItem {
     data object RamRow : ControlItem
     data object ThemeRow : ControlItem
     data object LanguageRow : ControlItem
+    data object ColumnsRow : ControlItem
+    data object PinLockRow : ControlItem
     data class ShortcutRow(val shortcut: ResolvedShortcut) : ControlItem
     data object PhoneShareRow : ControlItem
+    data object AmbientClockRow : ControlItem
     data object EscapeHatchRow : ControlItem
     data class Toggle(val tile: LauncherTile) : ControlItem
     data object ResetOrder : ControlItem
@@ -61,11 +64,16 @@ fun SettingsScreen(
     catalog: Catalog,
     theme: AuraTheme,
     language: AuraLanguage,
+    columns: Int,
+    hasPin: Boolean,
     ram: RamSnapshot,
     shortcuts: List<ResolvedShortcut>,
     phoneShareIntent: Intent?,
     onCycleTheme: () -> Unit,
     onCycleLanguage: () -> Unit,
+    onCycleColumns: () -> Unit,
+    onConfigurePin: () -> Unit,
+    onOpenAmbientClock: () -> Unit,
     onLaunchShortcut: (Intent) -> Unit,
     onEscapeHatch: () -> Unit,
     onToggleHidden: (LauncherTile) -> Unit,
@@ -78,9 +86,12 @@ fun SettingsScreen(
         add(ControlItem.RamRow)
         add(ControlItem.ThemeRow)
         add(ControlItem.LanguageRow)
+        add(ControlItem.ColumnsRow)
+        add(ControlItem.PinLockRow)
 
         add(ControlItem.Header(stringResource(R.string.settings_shortcuts)))
         if (phoneShareIntent != null) add(ControlItem.PhoneShareRow)
+        add(ControlItem.AmbientClockRow)
         shortcuts.forEach { add(ControlItem.ShortcutRow(it)) }
         add(ControlItem.EscapeHatchRow)
 
@@ -127,8 +138,11 @@ fun SettingsScreen(
                     ControlItem.RamRow -> "ram"
                     ControlItem.ThemeRow -> "theme"
                     ControlItem.LanguageRow -> "lang"
+                    ControlItem.ColumnsRow -> "cols"
+                    ControlItem.PinLockRow -> "pin"
                     is ControlItem.ShortcutRow -> "sc:${item.shortcut.kind.name}"
                     ControlItem.PhoneShareRow -> "phoneshare"
+                    ControlItem.AmbientClockRow -> "ambient"
                     ControlItem.EscapeHatchRow -> "escape"
                     is ControlItem.Toggle -> item.tile.key
                     ControlItem.ResetOrder -> "reset"
@@ -179,6 +193,29 @@ fun SettingsScreen(
                         onClick = onCycleLanguage,
                         modifier = focusModifier,
                     )
+                    ControlItem.ColumnsRow -> ValueRow(
+                        title = stringResource(R.string.settings_columns),
+                        value = stringResource(R.string.columns_value, columns),
+                        dimValue = false,
+                        onClick = onCycleColumns,
+                        modifier = focusModifier,
+                    )
+                    ControlItem.PinLockRow -> ValueRow(
+                        title = stringResource(R.string.settings_pin_lock),
+                        value = stringResource(if (hasPin) R.string.pin_status_set else R.string.pin_status_off),
+                        dimValue = !hasPin,
+                        onClick = onConfigurePin,
+                        modifier = focusModifier,
+                    )
+                    ControlItem.AmbientClockRow -> FocusRow(
+                        onClick = onOpenAmbientClock,
+                        modifier = focusModifier.fillMaxWidth(),
+                    ) { color ->
+                        BasicText(
+                            stringResource(R.string.shortcut_ambient_clock),
+                            style = TextStyle(color = color, fontSize = 17.sp, fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold),
+                        )
+                    }
                     is ControlItem.ShortcutRow -> FocusRow(
                         onClick = { onLaunchShortcut(item.shortcut.intent) },
                         modifier = focusModifier.fillMaxWidth(),

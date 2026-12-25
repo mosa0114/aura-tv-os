@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -54,8 +56,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.margantcovka.tvlauncher.R
+import io.github.margantcovka.tvlauncher.data.AppFolder
 import io.github.margantcovka.tvlauncher.data.Catalog
+import io.github.margantcovka.tvlauncher.data.HdmiPresets
 import io.github.margantcovka.tvlauncher.data.LauncherTile
 import io.github.margantcovka.tvlauncher.data.Section
 import io.github.margantcovka.tvlauncher.data.TileAction
@@ -70,6 +75,7 @@ private val dockBrush = Brush.verticalGradient(
 private val dockBorder = Brush.verticalGradient(
     colors = listOf(Color(0x52FFFFFF), Color(0x22FFFFFF)),
 )
+private val pillShape = RoundedCornerShape(999.dp)
 
 private class MoveState(val section: Section, val keys: SnapshotStateList<String>, val original: List<String>, val key: String)
 
@@ -78,6 +84,7 @@ private class MoveState(val section: Section, val keys: SnapshotStateList<String
 fun HomeScreen(
     catalog: Catalog?,
     spec: TileSpec,
+    columns: Int,
     isHome: Boolean,
     homePresses: Int,
     backgroundColor: Color,
@@ -85,6 +92,9 @@ fun HomeScreen(
     onAppInfo: (LauncherTile) -> Unit,
     onHide: (LauncherTile) -> Unit,
     onTogglePin: (LauncherTile) -> Unit,
+    onCycleFolder: (LauncherTile) -> Unit,
+    onCycleHdmiAlias: (LauncherTile) -> Unit,
+    onToggleLock: (LauncherTile) -> Unit,
     onReorder: (Section, List<String>) -> Unit,
     onOpenControlCenter: () -> Unit,
 ) {
@@ -93,6 +103,7 @@ fun HomeScreen(
     val requesters = remember { HashMap<String, FocusRequester>() }
     fun requester(key: String) = requesters.getOrPut(key) { FocusRequester() }
 
+    var activeFolder by remember { mutableStateOf(AppFolder.ALL) }
     var focusedKey by remember { mutableStateOf<String?>(null) }
     var menuTile by remember { mutableStateOf<LauncherTile?>(null) }
     var moving by remember { mutableStateOf<MoveState?>(null) }
@@ -100,8 +111,9 @@ fun HomeScreen(
     var restoreRequest by remember { mutableIntStateOf(0) }
 
     val pinnedTiles = catalog?.pinnedTiles().orEmpty()
+    val hasCustomFolders = catalog != null && AppFolder.entries.any { it != AppFolder.ALL && catalog.hasAnyInFolder(it) }
     val sections: List<Pair<Section, List<LauncherTile>>> = Section.entries.mapNotNull { section ->
-        val visible = catalog?.visible(section).orEmpty()
+        val visible = catalog?.visible(section, activeFolder).orEmpty()
         val move = moving
         val tiles = if (move != null && move.section == section) {
             val byKey = visible.associateBy { it.key }
@@ -113,7 +125,7 @@ fun HomeScreen(
     val firstRowKeys = if (pinnedTiles.isNotEmpty()) {
         pinnedTiles.map { it.key }.toSet()
     } else {
-        sections.firstOrNull()?.second?.take(Tokens.columns)?.map { it.key }.orEmpty().toSet()
+        sections.firstOrNull()?.second?.take(columns)?.map { it.key }.orEmpty().toSet()
     }
     val currentFirstRow by rememberUpdatedState(firstRowKeys)
     val inFirstRow by remember { derivedStateOf { focusedKey == null || focusedKey in currentFirstRow } }
@@ -148,6 +160,7 @@ fun HomeScreen(
     fun backToTop() {
         menuTile = null
         moving = null
+        activeFolder = AppFolder.ALL
         scope.launch { gridState.animateScrollToItem(0) }
         focus(pinnedTiles.firstOrNull()?.key ?: sections.firstOrNull()?.second?.firstOrNull()?.key)
     }
@@ -172,7 +185,9 @@ fun HomeScreen(
     val hasTiles = pinnedTiles.isNotEmpty() || sections.isNotEmpty()
     LaunchedEffect(hasTiles) { if (hasTiles && focusedKey == null) focus(null) }
     LaunchedEffect(homePresses) { if (homePresses > 0) backToTop() }
-    BackHandler(enabled = menuTile == null && moving == null && (isHome || !inFirstRow)) { if (!inFirstRow) backToTop() }
+    BackHandler(enabled = menuTile == null && moving == null && (isHome || !inFirstRow || activeFolder != AppFolder.ALL)) {
+        if (activeFolder != AppFolder.ALL) activeFolder = AppFolder.ALL else if (!inFirstRow) backToTop()
+    }
 
     Box(
         Modifier
@@ -190,8 +205,8 @@ fun HomeScreen(
                 when (event.key) {
                     Key.DirectionLeft -> shift(if (isRtl) 1 else -1, clamp = false)
                     Key.DirectionRight -> shift(if (isRtl) -1 else 1, clamp = false)
-                    Key.DirectionUp -> shift(-Tokens.columns, clamp = true)
-                    Key.DirectionDown -> shift(Tokens.columns, clamp = true)
+                    Key.DirectionUp -> shift(-columns, clamp = true)
+                    Key.DirectionDown -> shift(columns, clamp = true)
                     in confirmKeys -> finishMove(save = true)
                     Key.Back -> finishMove(save = false)
                     else -> return@onPreviewKeyEvent false
@@ -199,7 +214,11 @@ fun HomeScreen(
                 true
             },
     ) {
-        TopShelf(focusedTile, inFirstRow, backgroundColor)
+        val displayFocusedTile = focusedTile?.let { ft ->
+            val alias = catalog?.displayTitle(ft) ?: ft.title
+            if (alias == ft.title) ft else LauncherTile(ft.key, alias, ft.section, ft.action, ft.image, ft.shelf, ft.version, ft.labelInImage)
+        }
+        TopShelf(displayFocusedTile, inFirstRow, backgroundColor)
 
         when {
             catalog == null -> Unit
@@ -210,7 +229,7 @@ fun HomeScreen(
             )
             else -> CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(Tokens.columns),
+                    columns = GridCells.Fixed(columns),
                     state = gridState,
                     contentPadding = PaddingValues(start = Tokens.sidePadding, end = Tokens.sidePadding, bottom = Tokens.gridBottomSlack),
                     horizontalArrangement = Arrangement.spacedBy(Tokens.columnGap),
@@ -221,7 +240,7 @@ fun HomeScreen(
                         Spacer(Modifier.height(Tokens.shelfHeight - Tokens.rowGap))
                     }
 
-                    // Apple TV Frosted Glass Dock (pinned favorite apps)
+                    // Apple TV Specular Frosted Glass Dock (pinned favorite apps)
                     if (pinnedTiles.isNotEmpty()) {
                         item(key = "glass:dock", span = { GridItemSpan(maxLineSpan) }, contentType = "dock") {
                             Box(
@@ -247,7 +266,7 @@ fun HomeScreen(
                                             modifier = Modifier.weight(1f).focusRequester(requester(tile.key)),
                                         )
                                     }
-                                    repeat((Tokens.columns - pinnedTiles.size).coerceAtLeast(0)) {
+                                    repeat((columns - pinnedTiles.size).coerceAtLeast(0)) {
                                         Spacer(Modifier.weight(1f))
                                     }
                                 }
@@ -255,8 +274,26 @@ fun HomeScreen(
                         }
                     }
 
+                    // Smart App Folder filter pills (shown automatically once user assigns any app to a folder)
+                    if (hasCustomFolders) {
+                        item(key = "folders:bar", span = { GridItemSpan(maxLineSpan) }, contentType = "folders") {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(top = 2.dp),
+                            ) {
+                                AppFolder.entries.filter { catalog.hasAnyInFolder(it) }.forEach { folder ->
+                                    FolderPill(
+                                        label = folderLabel(folder),
+                                        selected = activeFolder == folder,
+                                        onClick = { activeFolder = folder },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     sections.forEachIndexed { sectionIndex, (section, tiles) ->
-                        if (sectionIndex > 0 || pinnedTiles.isNotEmpty()) {
+                        if (sectionIndex > 0 || pinnedTiles.isNotEmpty() || hasCustomFolders) {
                             item(key = "label:$section", span = { GridItemSpan(maxLineSpan) }, contentType = "label") {
                                 BasicText(sectionTitle(section), style = sectionStyle, modifier = Modifier.padding(top = 4.dp))
                             }
@@ -281,11 +318,19 @@ fun HomeScreen(
         menuTile?.let { tile ->
             val close = { menuTile = null; focus(tile.key) }
             val isPinned = tile.key in catalog?.pinnedKeys.orEmpty()
+            val isLocked = tile.key in catalog?.lockedKeys.orEmpty()
+            val currentFolder = catalog?.folders?.get(tile.key) ?: AppFolder.ALL
+            val currentAlias = catalog?.aliases?.get(tile.key) ?: HdmiPresets.PRESETS.first()
+
             val pinLabel = stringResource(if (isPinned) R.string.menu_unpin else R.string.menu_pin)
+            val folderMenuLabel = stringResource(R.string.menu_folder, folderLabel(currentFolder))
+            val lockLabel = stringResource(if (isLocked) R.string.menu_unlock else R.string.menu_lock)
+            val hdmiLabel = stringResource(R.string.menu_rename_hdmi, currentAlias)
             val moveLabel = stringResource(R.string.menu_move)
             val hideLabel = stringResource(R.string.menu_hide)
             val infoLabel = stringResource(R.string.menu_app_info)
             val cancelLabel = stringResource(R.string.menu_cancel)
+
             val options = buildList {
                 if (tile.section == Section.APPS) {
                     add(MenuOption(pinLabel) {
@@ -296,8 +341,25 @@ fun HomeScreen(
                         }
                         focus(tile.key)
                     })
+                    add(MenuOption(folderMenuLabel) {
+                        menuTile = null
+                        onCycleFolder(tile)
+                        focus(tile.key)
+                    })
+                    add(MenuOption(lockLabel) {
+                        menuTile = null
+                        onToggleLock(tile)
+                        focus(tile.key)
+                    })
                 }
-                if (!isPinned) {
+                if (tile.section == Section.SOURCES) {
+                    add(MenuOption(hdmiLabel) {
+                        menuTile = null
+                        onCycleHdmiAlias(tile)
+                        focus(tile.key)
+                    })
+                }
+                if (!isPinned && activeFolder == AppFolder.ALL) {
                     add(MenuOption(moveLabel) {
                         menuTile = null
                         val keys = catalog?.visible(tile.section).orEmpty().map { it.key }
@@ -308,7 +370,7 @@ fun HomeScreen(
                 if (tile.hideable) {
                     add(MenuOption(hideLabel) {
                         menuTile = null
-                        val siblings = catalog?.visible(tile.section).orEmpty()
+                        val siblings = catalog?.visible(tile.section, activeFolder).orEmpty()
                         val i = siblings.indexOfFirst { it.key == tile.key }
                         val next = siblings.getOrNull(i + 1) ?: siblings.getOrNull(i - 1)
                         onHide(tile)
@@ -320,8 +382,33 @@ fun HomeScreen(
                 }
                 add(MenuOption(cancelLabel) { close() })
             }
-            TileMenu(title = tile.title, options = options, onDismiss = { close() })
+            TileMenu(title = catalog?.displayTitle(tile) ?: tile.title, options = options, onDismiss = { close() })
         }
+    }
+}
+
+@Composable
+private fun FolderPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val bg = when {
+        focused -> Tokens.rowFocused
+        selected -> Color(0x36FFFFFF)
+        else -> Color(0x16FFFFFF)
+    }
+    val fg = if (focused) Tokens.rowTextFocused else Tokens.textPrimary
+    Box(
+        Modifier
+            .background(bg, pillShape)
+            .border(1.dp, if (selected || focused) Color(0x55FFFFFF) else Color(0x24FFFFFF), pillShape)
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .remoteClick(onClick)
+            .focusable(),
+    ) {
+        BasicText(
+            label,
+            style = TextStyle(color = fg, fontSize = 14.sp, fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold),
+        )
     }
 }
 
@@ -335,6 +422,14 @@ private class RowAnchoredBringIntoView(
 ) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
         offset - if (isFirstRow()) firstRowTopPx else otherRowTopPx
+}
+
+@Composable
+private fun folderLabel(folder: AppFolder): String = when (folder) {
+    AppFolder.ALL -> stringResource(R.string.folder_all)
+    AppFolder.STREAMING -> stringResource(R.string.folder_streaming)
+    AppFolder.GAMES -> stringResource(R.string.folder_games)
+    AppFolder.TOOLS -> stringResource(R.string.folder_tools)
 }
 
 @Composable

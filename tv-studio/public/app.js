@@ -47,10 +47,14 @@ const I18N = {
     dnsAdguardDesc: 'يحجب الإعلانات والتتبع داخل التطبيقات والمتصفح عبر dns.adguard-dns.com (Android 9+).',
     dnsMullvad: 'Mullvad AdBlock DNS (خصوصية عالية)',
     dnsMullvadDesc: 'خادم DNS مفتوح ومضاد للإعلانات والتتبع عبر adblock.dns.mullvad.net (Android 9+).',
-    phoneTitle: 'ربط الهاتف السريع بالتلفاز (ريموت باللمس + كيبورد + إرسال روابط بدون تطبيق)',
-    phoneDesc: 'افتح الرابط من متصفح iPhone أو Android على نفس الواي فاي للتحكم بالتلفاز باللمس والكتابة السريعة وإرسال روابط YouTube بضغطة زر (محمي برمز PIN من 6 أرقام).',
-    startRemoteBtn: 'تفعيل ربط الهاتف الآن',
+    phoneTitle: 'ربط الهاتف السريع بالتلفاز (QR فوري + Protocol v2 بدون ADB + ريموت باللمس)',
+    phoneDesc: 'امسح رمز QR بكاميرا iPhone أو Android على نفس الواي فاي للتحكم باللمس والكتابة وإرسال روابط YouTube (مع خيار الإقران ببروتوكول Google TV v2 الذي يعمل حتى بعد إطفاء خيارات المطور).',
+    startRemoteBtn: 'تفعيل ربط الهاتف (ADB)',
+    startRemoteV2Btn: 'ربط بدون ADB (Protocol v2)',
     stopRemoteBtn: 'إيقاف الربط',
+    v2PairSummary: 'إقران لمرة واحدة ببروتوكول Google TV v2 (يعمل بدون ADB للأبد)',
+    v2PairStartBtn: 'إظهار كود الإقران على التلفاز',
+    v2PairConfirmBtn: 'تأكيد الإقران',
     moderateSummary: 'خيارات متقدمة: حزم Moderate (لا تُعطَّل تلقائياً — تتطلب موافقة يدوية)',
     actionsTitle: 'التنفيذ والتحقق والاسترجاع',
     clearLogBtn: 'مسح السجل',
@@ -95,10 +99,14 @@ const I18N = {
     dnsAdguardDesc: 'Blocks in-app ads and trackers via dns.adguard-dns.com (Android 9+).',
     dnsMullvad: 'Mullvad AdBlock DNS (Privacy-First)',
     dnsMullvadDesc: 'Open ad-blocking DNS-over-TLS via adblock.dns.mullvad.net (Android 9+).',
-    phoneTitle: 'Instant Phone-to-TV Hub (Touchpad Remote + Keyboard + Cast Links)',
-    phoneDesc: 'Open the local URL on any iPhone or Android browser on your Wi-Fi for instant swipe remote, keyboard typing, and 1-tap YouTube casting (protected by a 6-digit PIN).',
-    startRemoteBtn: 'Start Phone Remote',
+    phoneTitle: 'Instant Phone-to-TV Hub (QR + Zero-ADB Protocol v2 + Touchpad Remote)',
+    phoneDesc: 'Scan the QR code with iPhone/Android on your Wi-Fi for instant touchpad remote & YouTube casting — with optional Google TV Protocol v2 that works even after ADB is disabled.',
+    startRemoteBtn: 'Start Phone Remote (ADB)',
+    startRemoteV2Btn: 'Start Zero-ADB (Protocol v2)',
     stopRemoteBtn: 'Stop Remote',
+    v2PairSummary: 'One-Time Google TV Remote v2 Pairing (Works with ADB OFF)',
+    v2PairStartBtn: 'Show Pairing Code on TV',
+    v2PairConfirmBtn: 'Confirm Pairing',
     moderateSummary: 'Advanced: Moderate Packages (Never Auto-Disabled — Explicit Opt-In)',
     actionsTitle: 'Execute, Verify Reboot & Restore',
     clearLogBtn: 'Clear Log',
@@ -389,6 +397,47 @@ document.getElementById('pairBtn').addEventListener('click', async () => {
   }
 });
 
+function renderVitalsAndAccess(vitals, accessAudit) {
+  const vitalsEl = document.getElementById('vitalsCard');
+  if (vitals) {
+    vitalsEl.classList.remove('hidden');
+    const makeRing = (pctText, tone, title, sub) => {
+      const card = document.createElement('div');
+      card.className = 'vital-ring-card';
+      const ring = document.createElement('span');
+      ring.className = `ring-badge ${tone}`;
+      ring.textContent = pctText;
+      const meta = document.createElement('div');
+      meta.className = 'probe-kv';
+      const s = document.createElement('span');
+      s.textContent = title;
+      const b = document.createElement('strong');
+      b.textContent = sub;
+      meta.append(s, b);
+      card.append(ring, meta);
+      return card;
+    };
+    const ramTone = vitals.ramUsedPercent >= 85 ? 'danger' : vitals.ramUsedPercent >= 70 ? 'warn' : 'ok';
+    const stTone = vitals.storageUsedPercent >= 85 ? 'danger' : vitals.storageUsedPercent >= 70 ? 'warn' : 'ok';
+    vitalsEl.replaceChildren(
+      makeRing(`${vitals.ramUsedPercent}%`, ramTone, lang === 'ar' ? 'الرام المستخدم' : 'RAM Used', `${vitals.ramUsedMb} / ${vitals.ramTotalMb} MB`),
+      makeRing(`${vitals.storageUsedPercent}%`, stTone, lang === 'ar' ? 'التخزين المستخدم' : 'Storage Used', `${vitals.storageAvailableGb} GB ${lang === 'ar' ? 'متاح' : 'free'}`),
+      makeRing(vitals.cpuTempC ? `${vitals.cpuTempC}°` : 'CPU', 'ok', lang === 'ar' ? 'حمل المعالج' : 'CPU Load', vitals.cpuLoad1m !== null ? `Load ${vitals.cpuLoad1m}` : 'N/A'),
+    );
+  }
+
+  const accessEl = document.getElementById('accessCard');
+  if (accessAudit) {
+    accessEl.classList.remove('hidden');
+    const hostsText = accessAudit.authorizedHosts.length > 0
+      ? accessAudit.authorizedHosts.join(', ')
+      : (lang === 'ar' ? 'غير متاح للقراءة بدون Root (طبيعي)' : 'Not readable without root (normal)');
+    accessEl.textContent = lang === 'ar'
+      ? `فحص الأمان (من يملك الوصول): تصحيح الشبكة ${accessAudit.networkExposed ? 'مفتوح حالياً — يُنصح بإطفائه بعد الانتهاء' : 'مغلق'} · الأجهزة المفوّضة: ${hostsText}`
+      : `Access Audit (Who Has Access): Network ADB ${accessAudit.networkExposed ? 'EXPOSED — turn off after setup' : 'Closed'} · Authorized keys: ${hostsText}`;
+  }
+}
+
 document.getElementById('probeBtn').addEventListener('click', async () => {
   setBusy(true);
   try {
@@ -397,6 +446,7 @@ document.getElementById('probeBtn').addEventListener('click', async () => {
     const res = await api('/api/probe', 'POST', { target });
     lastProbe = res.report;
     renderProbe(res.report);
+    renderVitalsAndAccess(res.vitals, res.accessAudit);
     logLine(`Probe complete: ${res.report.manufacturer} ${res.report.model} (${res.report.deviceId})`);
     setStatus('ok');
   } catch (err) {
@@ -484,19 +534,50 @@ document.getElementById('restoreBtn').addEventListener('click', async () => {
   }
 });
 
-document.getElementById('startRemoteBtn').addEventListener('click', async () => {
+async function startPhoneRemote(mode) {
   try {
     const target = document.getElementById('tvTarget').value.trim();
-    const res = await api('/api/phone-remote/start', 'POST', { target });
+    const res = await api('/api/phone-remote/start', 'POST', { target, mode });
     const box = document.getElementById('phoneRemoteBox');
     box.classList.remove('hidden');
-    box.replaceChildren(
-      makeProbeKv(lang === 'ar' ? 'رابط الهاتف (افتحه من iPhone/Android)' : 'Phone URL (Open on iPhone/Android)', res.url, true),
+    const qrImg = document.createElement('img');
+    qrImg.className = 'qr-img';
+    qrImg.alt = 'Phone Remote QR Code';
+    qrImg.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(res.qrSvg)}`;
+    const info = document.createElement('div');
+    info.style.display = 'grid';
+    info.style.gap = '10px';
+    info.append(
+      makeProbeKv(lang === 'ar' ? 'رابط الهاتف (امسح QR أو افتحه مباشرة)' : 'Phone URL (Scan QR or open directly)', res.url, true),
       makeProbeKv(lang === 'ar' ? 'رمز الأمان (PIN)' : '6-Digit Security PIN', res.pin, true),
-      makeProbeKv(lang === 'ar' ? 'التلفاز المرتبط' : 'Linked TV', res.target, true),
+      makeProbeKv(lang === 'ar' ? 'التلفاز والوضع' : 'Linked TV & Mode', res.target, true),
     );
+    box.replaceChildren(qrImg, info);
     document.getElementById('stopRemoteBtn').classList.remove('hidden');
-    logLine(`Phone Remote active: ${res.url} (PIN ${res.pin})`);
+    logLine(`Phone Remote (${res.mode}) active: ${res.url} (PIN ${res.pin})`);
+  } catch (err) {
+    logLine(`[ERROR] ${err.message}`);
+  }
+}
+
+document.getElementById('startRemoteBtn').addEventListener('click', () => startPhoneRemote('adb'));
+document.getElementById('startRemoteV2Btn').addEventListener('click', () => startPhoneRemote('v2'));
+
+document.getElementById('v2PairStartBtn').addEventListener('click', async () => {
+  try {
+    const host = document.getElementById('tvTarget').value.trim();
+    const res = await api('/api/phone-remote/pair-v2-start', 'POST', { host });
+    logLine(`Remote v2 pairing started for ${res.host} — enter the 6-character code shown on your TV.`);
+  } catch (err) {
+    logLine(`[ERROR] ${err.message}`);
+  }
+});
+
+document.getElementById('v2PairConfirmBtn').addEventListener('click', async () => {
+  try {
+    const code = document.getElementById('v2PairCode').value.trim();
+    const res = await api('/api/phone-remote/pair-v2-confirm', 'POST', { code });
+    logLine(`Zero-ADB Remote v2 paired with ${res.host}! You can now click "Start Zero-ADB (Protocol v2)" anytime.`);
   } catch (err) {
     logLine(`[ERROR] ${err.message}`);
   }

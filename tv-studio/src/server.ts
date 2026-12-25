@@ -13,6 +13,7 @@ import {
 } from '../../tv-engine/src/adb/discovery.js';
 import { loadCatalogManifest } from '../../tv-engine/src/catalog/apk-verifier.js';
 import { probeDevice } from '../../tv-engine/src/probe/tv-probe.js';
+import { readAccessAudit, readTvVitals } from '../../tv-engine/src/probe/vitals.js';
 import { executeRestore } from '../../tv-engine/src/safety/baseline-store.js';
 import {
   assertValidDnsProvider,
@@ -26,12 +27,21 @@ import {
   createPhoneRemoteBridge,
   type PhoneRemoteHandle,
 } from './phone-remote.js';
+import {
+  connectRemoteV2,
+  generateQrSvg,
+  loadOrCreateClientIdentity,
+  startRemoteV2Pairing,
+  type PendingPairingSession,
+  type RemoteV2Session,
+} from './atv-remote-v2.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
 const TOOLS_DIR = path.join(REPO_ROOT, '.tools');
 const BACKUPS_DIR = path.join(REPO_ROOT, 'backups');
 const CACHE_DIR = path.join(REPO_ROOT, '.cache', 'apks');
+const REMOTE_CERTS_DIR = path.join(REPO_ROOT, '.cache', 'remote-certs');
 
 export interface StudioHandle {
   host: '127.0.0.1';
@@ -46,7 +56,8 @@ export function createStudioServer() {
   const token = generateSessionToken();
   let boundPort = 4177;
   let activeMutationOp: string | null = null;
-  let activePhoneRemote: { handle: PhoneRemoteHandle; target: string } | null = null;
+  let activePhoneRemote: { handle: PhoneRemoteHandle; target: string; mode: 'adb' | 'v2'; v2?: RemoteV2Session } | null = null;
+  let pendingV2Pair: PendingPairingSession | null = null;
 
   async function withMutationLock<T>(opName: string, res: express.Response, fn: () => Promise<T>): Promise<void> {
     if (activeMutationOp) {
@@ -81,7 +92,7 @@ export function createStudioServer() {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'",
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'",
     );
     next();
   });
@@ -146,9 +157,14 @@ export function createStudioServer() {
       }
       const adbPath = await bootstrapAdb(TOOLS_DIR);
       const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
-      const report = await probeDevice(new ExecAdbRunner(adbPath, serial));
-      pushLog(`Probed ${report.manufacturer} ${report.model} (ID: ${report.deviceId}, RAM: ${report.ramTotalMb}MB)`);
-      res.json({ serial, report });
+      const devRunner = new ExecAdbRunner(adbPath, serial);
+      const [report, vitals, accessAudit] = await Promise.all([
+        probeDevice(devRunner),
+        readTvVitals(devRunner),
+        readAccessAudit(devRunner),
+      ]);
+      pushLog(`Probed ${report.manufacturer} ${report.model} (ID: ${report.deviceId}, RAM: ${vitals.ramUsedPercent}%, Storage: ${vitals.storageUsedPercent}%)`);
+      res.json({ serial, report, vitals, accessAudit });
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
     }
@@ -232,26 +248,99 @@ export function createStudioServer() {
     });
   });
 
+  app.post('/api/phone-remote/pair-v2-start', async (req, res) => {
+    try {
+      const { host } = req.body as { host?: string };
+      const cleanHost = (host ?? '').trim().split(':')[0];
+      if (!cleanHost) {
+        res.status(400).json({ error: 'TV IP address is required for Zero-ADB Remote v2 pairing' });
+        return;
+      }
+      if (pendingV2Pair) {
+        pendingV2Pair.cancel();
+        pendingV2Pair = null;
+      }
+      const identity = await loadOrCreateClientIdentity(REMOTE_CERTS_DIR, cleanHost);
+      pendingV2Pair = await startRemoteV2Pairing(cleanHost, identity);
+      pushLog(`Zero-ADB Remote v2 pairing started with ${cleanHost}: check 6-char hex code on TV screen.`);
+      res.json({ ok: true, host: cleanHost });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/phone-remote/pair-v2-confirm', async (req, res) => {
+    try {
+      const { code } = req.body as { code?: string };
+      if (!pendingV2Pair || !code) {
+        res.status(400).json({ error: 'No active Remote v2 pairing session or missing 6-char code' });
+        return;
+      }
+      const host = pendingV2Pair.host;
+      await pendingV2Pair.submitCode(code.trim());
+      pendingV2Pair = null;
+      pushLog(`Zero-ADB Remote v2 paired permanently with ${host}!`);
+      res.json({ ok: true, host });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
   app.post('/api/phone-remote/start', async (req, res) => {
     try {
-      const { target } = req.body as { target?: string };
+      const { target, mode } = req.body as { target?: string; mode?: 'adb' | 'v2' };
       if (!target) {
         res.status(400).json({ error: 'TV target IP[:port] is required to start Phone Remote' });
         return;
       }
       if (activePhoneRemote) {
+        activePhoneRemote.v2?.close();
         await activePhoneRemote.handle.close();
         activePhoneRemote = null;
       }
-      const adbPath = await bootstrapAdb(TOOLS_DIR);
-      const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
-      const bridge = createPhoneRemoteBridge({
-        getRunner: async () => new ExecAdbRunner(adbPath, serial),
-      });
+
+      const chosenMode = mode === 'v2' ? 'v2' : 'adb';
+      let v2Session: RemoteV2Session | undefined;
+      let targetLabel = target.trim();
+
+      let bridge;
+      if (chosenMode === 'v2') {
+        const cleanHost = targetLabel.split(':')[0];
+        const identity = await loadOrCreateClientIdentity(REMOTE_CERTS_DIR, cleanHost);
+        v2Session = await connectRemoteV2(cleanHost, identity);
+        targetLabel = `${cleanHost} (Protocol v2 — Zero ADB)`;
+        bridge = createPhoneRemoteBridge({
+          getRunner: async () => ({
+            exec: async () => ({ stdout: '', stderr: '', exitCode: 0 }),
+            shell: async (cmd: string) => {
+              const keyMatch = /^input keyevent (\d+)$/.exec(cmd);
+              if (keyMatch && v2Session) {
+                v2Session.sendKey(Number(keyMatch[1]));
+                return { stdout: '', stderr: '', exitCode: 0 };
+              }
+              const viewMatch = /^am start -a android\.intent\.action\.VIEW -d '([^']+)'$/.exec(cmd);
+              if (viewMatch && v2Session) {
+                v2Session.sendAppLink(viewMatch[1]);
+                return { stdout: '', stderr: '', exitCode: 0 };
+              }
+              throw new Error('Keyboard input in Zero-ADB mode uses URL cast or ADB mode');
+            },
+          }),
+        });
+      } else {
+        const adbPath = await bootstrapAdb(TOOLS_DIR);
+        const serial = await connectDevice(new ExecAdbRunner(adbPath), targetLabel);
+        targetLabel = serial;
+        bridge = createPhoneRemoteBridge({
+          getRunner: async () => new ExecAdbRunner(adbPath, serial),
+        });
+      }
+
       const handle = await bridge.start(4178);
-      activePhoneRemote = { handle, target: serial };
-      pushLog(`Phone Remote Bridge started at ${handle.url} (PIN: ${handle.pin})`);
-      res.json({ running: true, url: handle.url, pin: handle.pin, target: serial });
+      const qrSvg = await generateQrSvg(handle.url);
+      activePhoneRemote = { handle, target: targetLabel, mode: chosenMode, v2: v2Session };
+      pushLog(`Phone Remote Bridge (${chosenMode}) started at ${handle.url} (PIN: ${handle.pin})`);
+      res.json({ running: true, mode: chosenMode, url: handle.url, pin: handle.pin, target: targetLabel, qrSvg });
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
     }
@@ -259,6 +348,7 @@ export function createStudioServer() {
 
   app.post('/api/phone-remote/stop', async (_req, res) => {
     if (activePhoneRemote) {
+      activePhoneRemote.v2?.close();
       await activePhoneRemote.handle.close();
       activePhoneRemote = null;
       pushLog('Phone Remote Bridge stopped.');
@@ -294,26 +384,99 @@ export function createStudioServer() {
     });
   });
 
+  app.post('/api/phone-remote/pair-v2-start', async (req, res) => {
+    try {
+      const { host } = req.body as { host?: string };
+      const cleanHost = (host ?? '').trim().split(':')[0];
+      if (!cleanHost) {
+        res.status(400).json({ error: 'TV IP address is required for Zero-ADB Remote v2 pairing' });
+        return;
+      }
+      if (pendingV2Pair) {
+        pendingV2Pair.cancel();
+        pendingV2Pair = null;
+      }
+      const identity = await loadOrCreateClientIdentity(REMOTE_CERTS_DIR, cleanHost);
+      pendingV2Pair = await startRemoteV2Pairing(cleanHost, identity);
+      pushLog(`Zero-ADB Remote v2 pairing started with ${cleanHost}: check 6-char hex code on TV screen.`);
+      res.json({ ok: true, host: cleanHost });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/phone-remote/pair-v2-confirm', async (req, res) => {
+    try {
+      const { code } = req.body as { code?: string };
+      if (!pendingV2Pair || !code) {
+        res.status(400).json({ error: 'No active Remote v2 pairing session or missing 6-char code' });
+        return;
+      }
+      const host = pendingV2Pair.host;
+      await pendingV2Pair.submitCode(code.trim());
+      pendingV2Pair = null;
+      pushLog(`Zero-ADB Remote v2 paired permanently with ${host}!`);
+      res.json({ ok: true, host });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
   app.post('/api/phone-remote/start', async (req, res) => {
     try {
-      const { target } = req.body as { target?: string };
+      const { target, mode } = req.body as { target?: string; mode?: 'adb' | 'v2' };
       if (!target) {
         res.status(400).json({ error: 'TV target IP[:port] is required to start Phone Remote' });
         return;
       }
       if (activePhoneRemote) {
+        activePhoneRemote.v2?.close();
         await activePhoneRemote.handle.close();
         activePhoneRemote = null;
       }
-      const adbPath = await bootstrapAdb(TOOLS_DIR);
-      const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
-      const bridge = createPhoneRemoteBridge({
-        getRunner: async () => new ExecAdbRunner(adbPath, serial),
-      });
+
+      const chosenMode = mode === 'v2' ? 'v2' : 'adb';
+      let v2Session: RemoteV2Session | undefined;
+      let targetLabel = target.trim();
+
+      let bridge;
+      if (chosenMode === 'v2') {
+        const cleanHost = targetLabel.split(':')[0];
+        const identity = await loadOrCreateClientIdentity(REMOTE_CERTS_DIR, cleanHost);
+        v2Session = await connectRemoteV2(cleanHost, identity);
+        targetLabel = `${cleanHost} (Protocol v2 — Zero ADB)`;
+        bridge = createPhoneRemoteBridge({
+          getRunner: async () => ({
+            exec: async () => ({ stdout: '', stderr: '', exitCode: 0 }),
+            shell: async (cmd: string) => {
+              const keyMatch = /^input keyevent (\d+)$/.exec(cmd);
+              if (keyMatch && v2Session) {
+                v2Session.sendKey(Number(keyMatch[1]));
+                return { stdout: '', stderr: '', exitCode: 0 };
+              }
+              const viewMatch = /^am start -a android\.intent\.action\.VIEW -d '([^']+)'$/.exec(cmd);
+              if (viewMatch && v2Session) {
+                v2Session.sendAppLink(viewMatch[1]);
+                return { stdout: '', stderr: '', exitCode: 0 };
+              }
+              throw new Error('Keyboard input in Zero-ADB mode uses URL cast or ADB mode');
+            },
+          }),
+        });
+      } else {
+        const adbPath = await bootstrapAdb(TOOLS_DIR);
+        const serial = await connectDevice(new ExecAdbRunner(adbPath), targetLabel);
+        targetLabel = serial;
+        bridge = createPhoneRemoteBridge({
+          getRunner: async () => new ExecAdbRunner(adbPath, serial),
+        });
+      }
+
       const handle = await bridge.start(4178);
-      activePhoneRemote = { handle, target: serial };
-      pushLog(`Phone Remote Bridge started at ${handle.url} (PIN: ${handle.pin})`);
-      res.json({ running: true, url: handle.url, pin: handle.pin, target: serial });
+      const qrSvg = await generateQrSvg(handle.url);
+      activePhoneRemote = { handle, target: targetLabel, mode: chosenMode, v2: v2Session };
+      pushLog(`Phone Remote Bridge (${chosenMode}) started at ${handle.url} (PIN: ${handle.pin})`);
+      res.json({ running: true, mode: chosenMode, url: handle.url, pin: handle.pin, target: targetLabel, qrSvg });
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
     }
@@ -321,6 +484,7 @@ export function createStudioServer() {
 
   app.post('/api/phone-remote/stop', async (_req, res) => {
     if (activePhoneRemote) {
+      activePhoneRemote.v2?.close();
       await activePhoneRemote.handle.close();
       activePhoneRemote = null;
       pushLog('Phone Remote Bridge stopped.');

@@ -1,8 +1,13 @@
 package io.github.margantcovka.tvlauncher
 
+import io.github.margantcovka.tvlauncher.data.AppFolder
 import io.github.margantcovka.tvlauncher.data.AuraLanguage
 import io.github.margantcovka.tvlauncher.data.AuraTheme
+import io.github.margantcovka.tvlauncher.data.GridColumns
+import io.github.margantcovka.tvlauncher.data.PinHasher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AuraLauncherUnitTest {
@@ -19,5 +24,27 @@ class AuraLauncherUnitTest {
         assertEquals(AuraLanguage.AR, AuraLanguage.SYSTEM.next())
         assertEquals(AuraLanguage.EN, AuraLanguage.AR.next())
         assertEquals(AuraLanguage.SYSTEM, AuraLanguage.EN.next())
+    }
+
+    @Test
+    fun gridColumnsCycleBetween4And6() {
+        assertEquals(5, GridColumns.next(4))
+        assertEquals(6, GridColumns.next(5))
+        assertEquals(4, GridColumns.next(6))
+    }
+
+    @Test
+    fun pinHasherNeverStoresPlaintextAndVerifiesDeterministically() {
+        val hashed = PinHasher.hash("2580")
+        assertFalse(hashed.contains("2580"))
+        assertEquals(64, hashed.length)
+        assertTrue(PinHasher.matches("2580", hashed))
+        assertFalse(PinHasher.matches("0000", hashed))
+    }
+
+    @Test
+    fun appFolderParsesSafely() {
+        assertEquals(AppFolder.STREAMING, AppFolder.fromId("streaming"))
+        assertEquals(AppFolder.ALL, AppFolder.fromId("unknown"))
     }
 }
