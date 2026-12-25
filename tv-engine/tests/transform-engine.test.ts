@@ -1,0 +1,187 @@
+import { describe, it, expect } from 'vitest';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import { runTransform, verifyPostReboot } from '../src/optimizer/transform-engine.js';
+import type { CatalogEntry } from '../src/catalog/apk-verifier.js';
+
+const sampleLauncherEntry: CatalogEntry = {
+  id: 'margantcovka-tv',
+  name: 'AndroidTV Launcher',
+  kind: 'launcher',
+  packageName: 'com.example.launcher',
+  homeActivity: 'com.example.launcher/.MainActivity',
+  version: '0.3.0',
+  license: 'MIT',
+  openSource: true,
+  defaultSelected: true,
+  url: 'https://example.com/launcher.apk',
+  sha256: 'a'.repeat(64),
+  certSha256: 'b'.repeat(64),
+  notesAr: '',
+  notesEn: '',
+};
+
+function makeDeviceShell(opts: {
+  homeAfterKeyevent?: string;
+  installSucceeds?: boolean;
+  launcherCrashes?: boolean;
+}) {
+  const cmds: string[] = [];
+  let keyeventSent = false;
+
+  const runner = {
+    exec: async (args: string[]) => {
+      cmds.push(args.join(' '));
+      if (args[0] === 'install') {
+        return opts.installSucceeds === false
+          ? { stdout: 'Failure [INSTALL_FAILED_INVALID_APK]', stderr: '', exitCode: 1 }
+          : { stdout: 'Success', stderr: '', exitCode: 0 };
+      }
+      return { stdout: '', stderr: '', exitCode: 0 };
+    },
+    shell: async (cmd: string) => {
+      cmds.push(cmd);
+      if (cmd === 'getprop ro.serialno') return { stdout: 'TV001\n', stderr: '', exitCode: 0 };
+      if (cmd === 'getprop ro.product.manufacturer') return { stdout: 'TCL\n', stderr: '', exitCode: 0 };
+      if (cmd === 'getprop ro.product.model') return { stdout: 'BeyondTV4\n', stderr: '', exitCode: 0 };
+      if (cmd === 'getprop ro.build.version.release') return { stdout: '11\n', stderr: '', exitCode: 0 };
+      if (cmd === 'getprop ro.build.version.sdk') return { stdout: '30\n', stderr: '', exitCode: 0 };
+      if (cmd === 'getprop ro.product.cpu.abi') return { stdout: 'armeabi-v7a\n', stderr: '', exitCode: 0 };
+      if (cmd.includes('/proc/meminfo')) return { stdout: 'MemTotal: 2048000 kB\nMemAvailable: 500000 kB\n', stderr: '', exitCode: 0 };
+      if (cmd.includes('query-activities')) {
+        return {
+          stdout: 'packageName=com.google.android.apps.tv.launcherx\npackageName=com.example.launcher\n',
+          stderr: '',
+          exitCode: 0,
+        };
+      }
+      if (cmd === 'pm list packages -e') {
+        return {
+          stdout: [
+            'package:com.google.android.apps.tv.launcherx',
+            'package:com.google.android.tungsten.setupwraith',
+            'package:com.google.android.tvrecommendations',
+            'package:com.google.android.feedback',
+            'package:com.google.android.katniss',
+          ].join('\n'),
+          stderr: '',
+          exitCode: 0,
+        };
+      }
+      if (cmd === 'pm list packages -d') return { stdout: '', stderr: '', exitCode: 0 };
+      if (cmd.startsWith('settings get global')) return { stdout: '1.0\n', stderr: '', exitCode: 0 };
+      if (cmd === 'input keyevent 3') {
+        keyeventSent = true;
+        return { stdout: '', stderr: '', exitCode: 0 };
+      }
+      if (cmd.startsWith('pidof com.example.launcher')) {
+        return opts.launcherCrashes
+          ? { stdout: '', stderr: '', exitCode: 1 }
+          : { stdout: '4321\n', stderr: '', exitCode: 0 };
+      }
+      if (cmd.includes('dumpsys activity activities')) {
+        const active = keyeventSent
+          ? opts.homeAfterKeyevent ?? 'com.example.launcher/.MainActivity'
+          : 'com.example.launcher/.MainActivity';
+        return { stdout: `mResumedActivity: ActivityRecord{u0 ${active}}\n`, stderr: '', exitCode: 0 };
+      }
+      return { stdout: '', stderr: '', exitCode: 0 };
+    },
+  };
+
+  return { runner, cmds };
+}
+
+describe('transform-engine safety and optimization invariants', () => {
+  it('auto-rolls back stock launcher and setupwraith if keyevent 3 does not land on replacement launcher', async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'auratv-rb-'));
+    const { runner, cmds } = makeDeviceShell({ homeAfterKeyevent: 'com.android.fallback/.Main' });
+
+    const res = await runTransform(runner, {
+      tier: 'balanced',
+      launcherEntry: sampleLauncherEntry,
+      extraApps: [],
+      moderateOptInPackages: [],
+      dryRun: false,
+      backupsRoot: tmp,
+      cacheDir: path.join(tmp, 'cache'),
+      resolveApk: async () => path.join(tmp, 'fake.apk'),
+    });
+
+    expect(res.homeVerified).toBe(false);
+    expect(res.rolledBack).toBe(true);
+    expect(cmds).toContain('pm disable-user --user 0 com.google.android.tungsten.setupwraith');
+    expect(cmds).toContain('pm enable com.google.android.apps.tv.launcherx');
+    expect(cmds).toContain('pm enable com.google.android.tungsten.setupwraith');
+  });
+
+  it('aborts BEFORE disabling stock launcher if replacement launcher fails alive check', async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'auratv-crash-'));
+    const { runner, cmds } = makeDeviceShell({ launcherCrashes: true });
+
+    await expect(
+      runTransform(runner, {
+        tier: 'balanced',
+        launcherEntry: sampleLauncherEntry,
+        extraApps: [],
+        moderateOptInPackages: [],
+        dryRun: false,
+        backupsRoot: tmp,
+        cacheDir: path.join(tmp, 'cache'),
+        resolveApk: async () => path.join(tmp, 'fake.apk'),
+      }),
+    ).rejects.toThrow(/did not stay alive/i);
+
+    expect(cmds.some((c) => c.includes('disable-user'))).toBe(false);
+  });
+
+  it('keeps animator_duration_scale at 0.5 in max tier, uses pm trim-caches 999G, and skips moderate packages without opt-in', async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'auratv-dry-'));
+    const { runner, cmds } = makeDeviceShell({});
+
+    const res = await runTransform(runner, {
+      tier: 'max',
+      launcherEntry: sampleLauncherEntry,
+      extraApps: [],
+      moderateOptInPackages: [],
+      dryRun: true,
+      backupsRoot: tmp,
+      cacheDir: path.join(tmp, 'cache'),
+    });
+
+    expect(res.dryRun).toBe(true);
+    expect(res.plannedCommands).toContain('settings put global window_animation_scale 0.0');
+    expect(res.plannedCommands).toContain('settings put global transition_animation_scale 0.0');
+    expect(res.plannedCommands).toContain('settings put global animator_duration_scale 0.5');
+    expect(res.plannedCommands).toContain('pm trim-caches 999G');
+    expect(res.plannedCommands).toContain('pm disable-user --user 0 com.google.android.tvrecommendations');
+    expect(res.plannedCommands).not.toContain('pm disable-user --user 0 com.google.android.katniss');
+    expect(cmds.some((c) => c.includes('disable-user') || c.includes('put global'))).toBe(false);
+  });
+
+  it('verifyPostReboot triggers auto-rollback when stock launcher hijacks HOME after reboot', async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'auratv-reboot-'));
+    const { runner, cmds } = makeDeviceShell({
+      homeAfterKeyevent: 'com.google.android.apps.tv.launcherx/.MainActivity',
+    });
+
+    // Run balanced transform first (with a separate passing shell) so baseline exists
+    const good = makeDeviceShell({ homeAfterKeyevent: 'com.example.launcher/.MainActivity' });
+    await runTransform(good.runner, {
+      tier: 'balanced',
+      launcherEntry: sampleLauncherEntry,
+      extraApps: [],
+      moderateOptInPackages: [],
+      dryRun: false,
+      backupsRoot: tmp,
+      cacheDir: path.join(tmp, 'cache'),
+      resolveApk: async () => path.join(tmp, 'fake.apk'),
+    });
+
+    const check = await verifyPostReboot(runner, 'com.example.launcher', tmp, 'TV001');
+    expect(check.ok).toBe(false);
+    expect(check.rolledBack).toBe(true);
+    expect(cmds).toContain('pm enable com.google.android.apps.tv.launcherx');
+  });
+});
