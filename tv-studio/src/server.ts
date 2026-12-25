@@ -1,0 +1,273 @@
+import express, { type Express } from 'express';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
+import { createLocalSecurityMiddleware, generateSessionToken } from './security.js';
+import { bootstrapAdb, ExecAdbRunner } from '../../tv-engine/src/adb/runner.js';
+import {
+  connectDevice,
+  pairAndConnectWireless,
+  parseMdnsServices,
+  scanLanPort5555,
+} from '../../tv-engine/src/adb/discovery.js';
+import { loadCatalogManifest } from '../../tv-engine/src/catalog/apk-verifier.js';
+import { probeDevice } from '../../tv-engine/src/probe/tv-probe.js';
+import { executeRestore } from '../../tv-engine/src/safety/baseline-store.js';
+import {
+  runTransform,
+  verifyPostReboot,
+  type SpeedTier,
+} from '../../tv-engine/src/optimizer/transform-engine.js';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
+const TOOLS_DIR = path.join(REPO_ROOT, '.tools');
+const BACKUPS_DIR = path.join(REPO_ROOT, 'backups');
+const CACHE_DIR = path.join(REPO_ROOT, '.cache', 'apks');
+
+export interface StudioHandle {
+  host: '127.0.0.1';
+  port: number;
+  url: string;
+  token: string;
+  close: () => Promise<void>;
+}
+
+export function createStudioServer() {
+  const app: Express = express();
+  const token = generateSessionToken();
+  let boundPort = 4177;
+
+  const logHistory: string[] = [];
+  const pushLog = (line: string) => {
+    const stamped = `[${new Date().toLocaleTimeString()}] ${line}`;
+    logHistory.push(stamped);
+    if (logHistory.length > 300) logHistory.shift();
+  };
+
+  app.use(express.json({ limit: '256kb' }));
+
+  // Serve static frontend on 127.0.0.1 with Host validation
+  app.use((req, res, next) => {
+    const expectedHost = `127.0.0.1:${boundPort}`;
+    if ((req.headers.host ?? '').trim().toLowerCase() !== expectedHost) {
+      res.status(403).send('Forbidden: invalid Host header');
+      return;
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    next();
+  });
+  app.use(express.static(PUBLIC_DIR));
+
+  // Protect ALL /api/* routes with Host + Origin + X-Aura-Token
+  app.use('/api', createLocalSecurityMiddleware(() => boundPort, token));
+
+  app.get('/api/catalog', async (_req, res) => {
+    try {
+      const entries = await loadCatalogManifest();
+      res.json({ entries });
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  app.get('/api/logs', (_req, res) => {
+    res.json({ logs: logHistory });
+  });
+
+  app.post('/api/discover', async (_req, res) => {
+    try {
+      pushLog('Bootstrapping ADB and scanning LAN + mDNS services...');
+      const adbPath = await bootstrapAdb(TOOLS_DIR);
+      const runner = new ExecAdbRunner(adbPath);
+      const [mdnsRes, port5555] = await Promise.all([
+        runner.exec(['mdns', 'services'], 8_000),
+        scanLanPort5555(300),
+      ]);
+      const mdns = parseMdnsServices(mdnsRes.stdout);
+      res.json({ mdns, port5555 });
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/pair', async (req, res) => {
+    try {
+      const { pairTarget, pairCode } = req.body as { pairTarget?: string; pairCode?: string };
+      if (!pairTarget || !pairCode) {
+        res.status(400).json({ error: 'pairTarget and pairCode are required' });
+        return;
+      }
+      const adbPath = await bootstrapAdb(TOOLS_DIR);
+      const connected = await pairAndConnectWireless(new ExecAdbRunner(adbPath), pairTarget.trim(), pairCode.trim());
+      pushLog(`Paired & connected to ${connected}`);
+      res.json({ target: connected });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/probe', async (req, res) => {
+    try {
+      const { target } = req.body as { target?: string };
+      if (!target) {
+        res.status(400).json({ error: 'target IP[:port] is required' });
+        return;
+      }
+      const adbPath = await bootstrapAdb(TOOLS_DIR);
+      const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
+      const report = await probeDevice(new ExecAdbRunner(adbPath, serial));
+      pushLog(`Probed ${report.manufacturer} ${report.model} (ID: ${report.deviceId}, RAM: ${report.ramTotalMb}MB)`);
+      res.json({ serial, report });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/transform', async (req, res) => {
+    try {
+      const { target, tier, launcherId, extraAppIds, moderateOptInPackages, dryRun } = req.body as {
+        target?: string;
+        tier?: SpeedTier;
+        launcherId?: string;
+        extraAppIds?: string[];
+        moderateOptInPackages?: string[];
+        dryRun?: boolean;
+      };
+      if (!target) {
+        res.status(400).json({ error: 'target IP[:port] is required' });
+        return;
+      }
+      const catalog = await loadCatalogManifest();
+      const launcherEntry = launcherId
+        ? catalog.find((e) => e.id === launcherId && e.kind === 'launcher')
+        : catalog.find((e) => e.kind === 'launcher' && e.defaultSelected);
+      if (!launcherEntry) {
+        res.status(400).json({ error: `Launcher not found in pinned catalog: ${launcherId ?? 'default'}` });
+        return;
+      }
+      const extraIds = new Set(Array.isArray(extraAppIds) ? extraAppIds : []);
+      const extraApps = catalog.filter((e) => e.kind === 'app' && extraIds.has(e.id));
+
+      const adbPath = await bootstrapAdb(TOOLS_DIR);
+      const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
+      const result = await runTransform(new ExecAdbRunner(adbPath, serial), {
+        tier: tier ?? 'balanced',
+        launcherEntry,
+        extraApps,
+        moderateOptInPackages: Array.isArray(moderateOptInPackages) ? moderateOptInPackages : [],
+        dryRun: Boolean(dryRun),
+        backupsRoot: BACKUPS_DIR,
+        cacheDir: CACHE_DIR,
+        onLog: pushLog,
+      });
+      res.json(result);
+    } catch (err) {
+      pushLog(`[ERROR] ${(err as Error).message}`);
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/verify-reboot', async (req, res) => {
+    try {
+      const { target, launcherPackageName, deviceId } = req.body as {
+        target?: string;
+        launcherPackageName?: string;
+        deviceId?: string;
+      };
+      if (!target || !launcherPackageName || !deviceId) {
+        res.status(400).json({ error: 'target, launcherPackageName, and deviceId are required' });
+        return;
+      }
+      const adbPath = await bootstrapAdb(TOOLS_DIR);
+      const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
+      const out = await verifyPostReboot(
+        new ExecAdbRunner(adbPath, serial),
+        launcherPackageName,
+        BACKUPS_DIR,
+        deviceId,
+        pushLog,
+      );
+      res.json(out);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/restore', async (req, res) => {
+    try {
+      const { target, deviceId, dryRun } = req.body as {
+        target?: string;
+        deviceId?: string;
+        dryRun?: boolean;
+      };
+      if (!target || !deviceId) {
+        res.status(400).json({ error: 'target and deviceId are required' });
+        return;
+      }
+      const adbPath = await bootstrapAdb(TOOLS_DIR);
+      const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
+      const out = await executeRestore(
+        new ExecAdbRunner(adbPath, serial),
+        BACKUPS_DIR,
+        deviceId,
+        Boolean(dryRun),
+        pushLog,
+      );
+      res.json(out);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  const start = (port = 4177): Promise<StudioHandle> =>
+    new Promise((resolve, reject) => {
+      const server = http.createServer(app);
+      server.on('error', reject);
+      server.listen(port, '127.0.0.1', () => {
+        const addr = server.address();
+        boundPort = typeof addr === 'object' && addr ? addr.port : port;
+        const url = `http://127.0.0.1:${boundPort}/#token=${token}`;
+        resolve({
+          host: '127.0.0.1',
+          port: boundPort,
+          url,
+          token,
+          close: () =>
+            new Promise<void>((resClose, rejClose) =>
+              server.close((e) => (e ? rejClose(e) : resClose())),
+            ),
+        });
+      });
+    });
+
+  return { app, token, start };
+}
+
+function openInBrowser(url: string) {
+  if (process.platform === 'win32') {
+    execFile('cmd.exe', ['/c', 'start', '', url], { windowsHide: true });
+  } else if (process.platform === 'darwin') {
+    execFile('open', [url]);
+  } else {
+    execFile('xdg-open', [url]);
+  }
+}
+
+const isMain =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMain) {
+  const port = Number(process.env.AURATV_PORT ?? 4177);
+  const srv = createStudioServer();
+  srv.start(port).then((handle) => {
+    console.log(`AuraTV Studio running securely on 127.0.0.1:${handle.port}`);
+    console.log(`Open: ${handle.url}`);
+    if (process.env.AURATV_OPEN_BROWSER === '1') {
+      openInBrowser(handle.url);
+    }
+  });
+}
