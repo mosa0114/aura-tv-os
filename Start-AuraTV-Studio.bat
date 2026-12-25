@@ -19,7 +19,7 @@ if not exist "node_modules" (
   )
 )
 
-set AURATV_OPEN_BROWSER=1
-echo Starting AuraTV Studio on 127.0.0.1:4177 ...
+set AURATV_OPEN_WEB=1
+echo Starting AuraTV Bridge on 127.0.0.1:4177 and opening Web Platform...
 call npm run studio
 pause

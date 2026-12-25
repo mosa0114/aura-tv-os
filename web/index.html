@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AuraTV OS v4.0 — المنصة المتكاملة لتحويل تلفازك بستايل Apple TV + عرض شاشة الهاتف</title>
-  <meta name="description" content="منصة AuraTV OS المفتوحة المصدر: 3 نسخ موحّدة (القياسية، المتوسطة، الأقل فئة) لتحويل وتسريع تلفازات Android TV و Google TV بستايل Apple TV مع عكس شاشة iPhone و Android بضغطة زر." />
+  <title>AuraTV OS v4.0 — فحص وتنصيب مباشر من الويب بستايل Apple TV + عرض شاشة الهاتف</title>
+  <meta name="description" content="منصة AuraTV OS المباشرة على الويب: فحص وتنصيب فوري بضغطة زر لـ 3 نسخ موحّدة (القياسية، المتوسطة، الأقل فئة) بستايل Apple TV مع عكس شاشة iPhone و Android." />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -14,11 +14,12 @@
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
         <div>
-          <h1>AuraTV OS <span class="ver-tag">v4.0 Web</span></h1>
-          <p class="subtitle" data-i18n="subtitle">المنصة المتكاملة بستايل Apple TV — 3 نسخ موحّدة + عرض كامل لشاشة iPhone و Android + تحديث تلقائي ويدوي</p>
+          <h1>AuraTV OS <span class="ver-tag">v4.0 Live Web</span></h1>
+          <p class="subtitle" data-i18n="subtitle">فحص وتنصيب مباشر من الويب — 3 نسخ موحّدة بستايل Apple TV + عرض كامل لشاشة iPhone و Android + تحديث تلقائي ويدوي</p>
         </div>
       </div>
       <div class="topbar-actions">
+        <span id="bridgeBadge" class="pill idle-pill" data-i18n="bridgeWaiting">محرك التلفاز: بانتظار الربط</span>
         <span id="liveUpdateBadge" class="pill secure-pill" data-i18n="statusChecking">جارٍ فحص التحديثات...</span>
         <button id="openSettingsBtn" class="btn secondary small" type="button" data-i18n="settingsBtn">⚙ الإعدادات والتحديثات</button>
         <a class="btn ghost small" href="https://github.com/mosa0114/aura-tv-os" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -26,99 +27,172 @@
       </div>
     </header>
 
-    <!-- Hero Banner -->
-    <section class="hero-card">
-      <div class="hero-copy">
-        <div class="hero-pills">
-          <span class="pill verified-pill" data-i18n="pillOffline">لانشر أوفلاين 100% · 0 إعلانات</span>
-          <span class="pill secure-pill" data-i18n="pillRootless">بدون Root · قابل للاسترجاع بضغطة زر</span>
-          <span class="pill idle-pill" data-i18n="pillSha">كل المصادر مثبّتة بـ SHA-256</span>
+    <!-- Smart Bridge Connection Banner (auto-collapses once paired via Start-AuraTV-Studio.bat) -->
+    <section id="bridgeBanner" class="bridge-banner">
+      <div class="bridge-banner-top">
+        <div>
+          <strong data-i18n="bridgeBannerTitle">لتفعيل الفحص والتنصيب المباشر على تلفازك عبر Wi-Fi من هذه الصفحة:</strong>
+          <p class="card-sub" data-i18n="bridgeBannerDesc">شغّل <code>Start-AuraTV-Studio.bat</code> أو انسخ هذا الأمر في PowerShell مرة واحدة — سيفتح لك هذا الموقع متصلاً وموثّقاً تلقائياً بـ Token محمي.</p>
         </div>
-        <h2 class="hero-title" data-i18n="heroTitle">حوّل تلفازك الثقيل إلى تجربة Apple TV فائقة السرعة مع عرض شاشة الآيفون والأندرويد بضغطة زر</h2>
-        <p class="hero-desc" data-i18n="heroDesc">
-          اختر واحدة من 3 نسخ موحّدة (القياسية، المتوسطة، الأقل فئة)، وثبّت الواجهة والتنظيف وحجب الإعلانات ومستقبل AirPlay / Cast بضغطة زر واحدة على حاسوبك أو حمّل الحزم الموثّقة مباشرةً.
-        </p>
-        <div class="cta-row">
-          <a href="#editions" class="btn primary hero-cta" data-i18n="heroPrimary">اختر نسختك الآن (3 فئات)</a>
-          <a href="#install" class="btn secondary" data-i18n="heroInstall">التنصيب بضغطة زر (Windows)</a>
-          <a href="#mirroring" class="btn ghost" data-i18n="heroMirror">عرض شاشة iPhone و Android</a>
+        <div class="row">
+          <button id="copyCmdBtn" class="btn primary small" type="button" data-i18n="copyBtn">نسخ أمر التشغيل السريع</button>
+          <a class="btn secondary small" href="https://github.com/mosa0114/aura-tv-os/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer" data-i18n="downloadZipBtn">تحميل الحزمة (ZIP)</a>
         </div>
       </div>
+      <pre id="oneClickCmd" class="console compact-cmd" dir="ltr">git clone https://github.com/mosa0114/aura-tv-os.git "$env:USERPROFILE\Downloads\aura-tv-os" 2>$null; Set-Location "$env:USERPROFILE\Downloads\aura-tv-os"; git pull --ff-only; .\Start-AuraTV-Studio.bat</pre>
+      <details class="expander compact-exp">
+        <summary data-i18n="manualBridgeSummary">أو أدخل رمز الجلسة يدوياً إذا كان الجسر يعمل مسبقاً على حاسوبك</summary>
+        <div class="row mt">
+          <input id="bridgeUrlInput" type="text" value="http://127.0.0.1:4177" dir="ltr" />
+          <input id="bridgeTokenInput" type="text" placeholder="Session Token (64 hex chars)" dir="ltr" />
+          <button id="connectBridgeBtn" class="btn primary" type="button" data-i18n="connectBridgeBtn">ربط المحرك الآن</button>
+        </div>
+      </details>
     </section>
 
     <main class="grid">
-      <!-- 1. Smart TV Edition Recommender + 3 Unified Editions ONLY -->
-      <section id="editions" class="card">
+      <!-- STEP 1: Direct Live TV Connect & Read-Only Probe -->
+      <section class="card">
         <div class="card-head">
           <div class="step-title">
             <span class="step-num">1</span>
             <div>
-              <h2 data-i18n="editionsTitle">النسخ الـ 3 الموحّدة فقط (القياسية · المتوسطة · الأقل فئة)</h2>
-              <p class="card-sub" data-i18n="editionsSub">حدد مواصفات تلفازك أدناه ليختار النظام النسخة المثالية لك تلقائياً، أو اختر مباشرةً.</p>
+              <h2 data-i18n="connectTitle">الاتصال والفحص المباشر للتلفاز (قراءة فقط)</h2>
+              <p class="card-sub" data-i18n="connectSub">يبحث عن تلفازك على الواي فاي ويفحص الرام والنظام وجاهزية عكس الشاشة ويقترح لك النسخة المثالية تلقائياً.</p>
+            </div>
+          </div>
+          <button id="scanBtn" class="btn secondary" type="button" data-i18n="scanBtn">بحث تلقائي على الشبكة</button>
+        </div>
+
+        <div class="row">
+          <input id="tvTarget" type="text" placeholder="192.168.1.45 أو 192.168.1.45:41289" dir="ltr" />
+          <button id="probeBtn" class="btn primary" type="button" data-i18n="probeBtn">فحص التلفاز الآن</button>
+        </div>
+
+        <details class="expander">
+          <summary data-i18n="tvGuideSummary">كيف أفعّل تصحيح الشبكة / ADB على التلفاز؟ (3 خطوات سريعة)</summary>
+          <ol class="guide-steps">
+            <li data-i18n="guide1">على التلفاز افتح: الإعدادات ← النظام ← حول (About) ← اضغط OK سبع مرات على رقم الإصدار (Build) حتى يظهر "أصبحت الآن مطوّراً".</li>
+            <li data-i18n="guide2">ارجع إلى الإعدادات ← خيارات المطور ← فعّل "تصحيح USB" و "تصحيح الشبكة / Wireless Debugging".</li>
+            <li data-i18n="guide3">تأكد أن التلفاز والحاسوب على نفس شبكة Wi-Fi، ثم اضغط "بحث تلقائي" أو أدخل IP التلفاز واضغط "فحص التلفاز" ووافق على نافذة السماح.</li>
+          </ol>
+        </details>
+
+        <details class="expander">
+          <summary data-i18n="pairSummary">إقران لاسلكي لأجهزة Android 11+ (Wireless Debugging Pairing)</summary>
+          <div class="row mt">
+            <input id="pairTarget" type="text" placeholder="IP:PAIR_PORT (مثل 192.168.1.45:37123)" dir="ltr" />
+            <input id="pairCode" type="text" placeholder="كود الإقران (6 أرقام)" dir="ltr" />
+            <button id="pairBtn" class="btn secondary" type="button" data-i18n="pairBtn">إقران واتصال</button>
+          </div>
+        </details>
+
+        <div id="discoveredList" class="chips"></div>
+        <div id="probeCard" class="probe-summary hidden"></div>
+        <div id="vitalsCard" class="vitals-row hidden"></div>
+        <div id="mirrorStatusStrip" class="mirror-strip hidden"></div>
+        <div id="accessCard" class="access-card hidden"></div>
+      </section>
+
+      <!-- STEP 2: 3 Unified Editions ONLY -->
+      <section id="editions" class="card">
+        <div class="card-head">
+          <div class="step-title">
+            <span class="step-num">2</span>
+            <div>
+              <h2 data-i18n="editionsTitle">اختر نسختك (3 نسخ موحّدة فقط — القياسية · المتوسطة · الأقل فئة)</h2>
+              <p class="card-sub" data-i18n="editionsSub">كل نسخة تدمج الواجهة والتنظيف وحجب الإعلانات ومستقبل عرض شاشة iPhone و Android تلقائياً حسب معمارية تلفازك.</p>
             </div>
           </div>
           <div class="recommender-bar">
             <label class="rec-field">
               <span data-i18n="ramLabel">رام التلفاز:</span>
               <select id="ramSelect">
-                <option value="1024">1 GB – 1.5 GB (ثقيل/قديم)</option>
-                <option value="2048" selected>1.5 GB – 2 GB (متوسط)</option>
-                <option value="3072">2.5 GB – 4 GB+ (قوي / 4K)</option>
+                <option value="1024">1 – 1.5 GB</option>
+                <option value="2048" selected>1.5 – 2 GB</option>
+                <option value="3072">2.5 – 4 GB+</option>
               </select>
             </label>
             <label class="rec-field">
-              <span data-i18n="apiLabel">أندرويد التلفاز:</span>
+              <span data-i18n="apiLabel">أندرويد:</span>
               <select id="apiSelect">
-                <option value="21">Android 5.0 – 5.1</option>
-                <option value="26">Android 8.0</option>
-                <option value="30" selected>Android 9 – 14 / Google TV</option>
+                <option value="21">Android 5</option>
+                <option value="26">Android 8</option>
+                <option value="30" selected>Android 9–14</option>
               </select>
             </label>
           </div>
         </div>
 
         <div id="editionsGrid" class="editions-grid"></div>
-      </section>
 
-      <!-- 2. One-Click PC Installer & Direct Verified Downloads -->
-      <section id="install" class="card">
-        <div class="card-head">
-          <div class="step-title">
-            <span class="step-num">2</span>
+        <details class="expander">
+          <summary data-i18n="advancedSummary">تخصيص متقدم وروابط تحميل الحزم المباشرة (SHA-256 + شهادة التوقيع)</summary>
+          <div class="advanced-panel">
             <div>
-              <h2 data-i18n="installTitle">التنصيب والتحويل بضغطة زر (Windows + تحميل مباشر للحزم الموثّقة)</h2>
-              <p class="card-sub" data-i18n="installSub">شغّل الأمر التالي في PowerShell لتثبيت وتشغيل AuraTV Studio على حاسوبك والاتصال الفوري بتلفازك عبر Wi-Fi، أو حمّل كل APK موثّق مباشرةً.</p>
+              <h3 class="subhead" data-i18n="optAppsTitle">تطبيقات إضافية اختيارية (مثل SmartTube — غير مؤشرة افتراضياً)</h3>
+              <div id="extraAppsList" class="catalog-grid"></div>
+            </div>
+            <div>
+              <h3 class="subhead" data-i18n="dnsOverrideTitle">تخصيص DNS لحجب الإعلانات (افتراضياً حسب النسخة)</h3>
+              <div class="tier-grid">
+                <label class="tier-option"><input type="radio" name="dnsOverride" value="auto" checked /><strong data-i18n="dnsAuto">تلقائي حسب النسخة</strong><span data-i18n="dnsAutoDesc">AdGuard في القياسية والمتوسطة، والافتراضي في الأقل فئة.</span></label>
+                <label class="tier-option"><input type="radio" name="dnsOverride" value="adguard" /><strong>AdGuard DNS</strong><span data-i18n="dnsAdguardDesc">dns.adguard-dns.com مع تراجع تلقائي إن حُجب المنفذ 853.</span></label>
+                <label class="tier-option"><input type="radio" name="dnsOverride" value="mullvad" /><strong>Mullvad AdBlock DNS</strong><span data-i18n="dnsMullvadDesc">adblock.dns.mullvad.net (Android 9+).</span></label>
+                <label class="tier-option"><input type="radio" name="dnsOverride" value="none" /><strong data-i18n="dnsNone">بدون تعديل DNS</strong><span data-i18n="dnsNoneDesc">مناسب مع VPN.</span></label>
+              </div>
+            </div>
+            <div>
+              <h3 class="subhead" data-i18n="moderateSummary">حزم Moderate المكتشفة (لا تُعطَّل تلقائياً — موافقة يدوية)</h3>
+              <div id="moderateList" class="moderate-list"></div>
+            </div>
+            <div>
+              <div class="card-head compact-head">
+                <h3 class="subhead no-top" data-i18n="directApksTitle">تحميل مباشر لكل APK موثّق (SHA-256 + شهادة التوقيع)</h3>
+                <a class="btn secondary small" href="https://github.com/mosa0114/aura-tv-os/actions" target="_blank" rel="noopener noreferrer" data-i18n="ciApkBtn">أحدث بناء AuraTV Launcher APK (CI)</a>
+              </div>
+              <div id="catalogGrid" class="catalog-grid"></div>
             </div>
           </div>
-          <a class="btn primary" href="https://github.com/mosa0114/aura-tv-os/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer" data-i18n="downloadZipBtn">تحميل الحزمة الكاملة (ZIP)</a>
-        </div>
-
-        <div class="command-box">
-          <div class="command-head">
-            <strong data-i18n="psCmdTitle">أمر التشغيل والتحديث بضغطة زر (Windows PowerShell)</strong>
-            <button id="copyCmdBtn" class="btn secondary small" type="button" data-i18n="copyBtn">نسخ الأمر</button>
-          </div>
-          <pre id="oneClickCmd" class="console" dir="ltr">git clone https://github.com/mosa0114/aura-tv-os.git "$env:USERPROFILE\Downloads\aura-tv-os" 2>$null; Set-Location "$env:USERPROFILE\Downloads\aura-tv-os"; git pull --ff-only; .\Start-AuraTV-Studio.bat</pre>
-        </div>
-
-        <div class="apk-section">
-          <div class="card-head compact-head">
-            <h3 class="subhead no-top" data-i18n="directApksTitle">روابط التحميل المباشرة والمثبّتة ببصمة SHA-256 + شهادة التوقيع</h3>
-            <a class="btn secondary small" href="https://github.com/mosa0114/aura-tv-os/actions" target="_blank" rel="noopener noreferrer" data-i18n="ciApkBtn">أحدث بناء AuraTV Launcher APK (CI)</a>
-          </div>
-          <div id="catalogGrid" class="catalog-grid"></div>
-        </div>
+        </details>
       </section>
 
-      <!-- 3. Full Phone Screen Mirroring (iPhone + Android — All Cases) -->
-      <section id="mirroring" class="card">
+      <!-- STEP 3: Direct 1-Click Install, Verify Reboot & Restore -->
+      <section class="card">
         <div class="card-head">
           <div class="step-title">
             <span class="step-num">3</span>
             <div>
-              <h2 data-i18n="mirrorHubTitle">عرض شاشة الهاتف بالكامل على التلفاز (iPhone و Android — كل الحالات)</h2>
-              <p class="card-sub" data-i18n="mirrorHubSub">يدعم عكس الشاشة الكامل مع الصوت بدون إعلانات أو اشتراكات عبر مصادر مفتوحة بالكامل على شبكتك المنزلية.</p>
+              <h2 data-i18n="actionsTitle">التنصيب والتحويل المباشر بضغطة زر + الاسترجاع الآمن</h2>
+              <p class="card-sub" data-i18n="actionsSub">يأخذ نسخة أصلية غير قابلة للكتابة قبل أي تعديل ويتحقق من زر Home تلقائياً مع تراجع فوري عند أي خطأ.</p>
             </div>
+          </div>
+          <button id="clearLogBtn" class="btn ghost small" type="button" data-i18n="clearLogBtn">مسح السجل</button>
+        </div>
+
+        <div class="cta-row">
+          <button id="transformBtn" class="btn primary hero-cta" type="button" data-i18n="transformBtn">تنصيب وتحويل التلفاز بضغطة زر</button>
+          <button id="dryRunBtn" class="btn secondary" type="button" data-i18n="dryRunBtn">معاينة الأوامر (Dry-Run)</button>
+          <button id="verifyRebootBtn" class="btn secondary" type="button" data-i18n="verifyRebootBtn">فحص بعد إعادة التشغيل</button>
+          <button id="restoreBtn" class="btn danger" type="button" data-i18n="restoreBtn">استرجاع التلفاز للوضع الأصلي</button>
+        </div>
+
+        <pre id="outputConsole" class="console live-console" dir="ltr">AuraTV OS v4.0 Live Web Platform ready.</pre>
+      </section>
+
+      <!-- STEP 4: Full Phone Screen Mirroring (iPhone & Android) + QR Remote -->
+      <section id="mirroring" class="card">
+        <div class="card-head">
+          <div class="step-title">
+            <span class="step-num">4</span>
+            <div>
+              <h2 data-i18n="mirrorHubTitle">عرض شاشة الهاتف بالكامل على التلفاز (iPhone و Android) + ريموت QR</h2>
+              <p class="card-sub" data-i18n="mirrorHubSub">iPhone عبر AirPlay (بدون تطبيق على الهاتف) + Android عبر Google Cast / Miracast / DLNA + ريموت لمس فوري.</p>
+            </div>
+          </div>
+          <div class="row">
+            <button id="launchMirrorBtn" class="btn primary" type="button" data-i18n="launchMirrorBtn">افتح مستقبل عكس الشاشة على التلفاز</button>
+            <button id="fixCastBtn" class="btn secondary" type="button" data-i18n="fixCastBtn">تفعيل Google Cast للأندرويد</button>
           </div>
         </div>
 
@@ -129,9 +203,9 @@
               <strong data-i18n="iosMirrorTitle">عكس شاشة الآيفون كاملة بالصوت (AirPlay)</strong>
             </div>
             <ol class="mirror-steps">
-              <li data-i18n="iosStep1">مع النسخة القياسية والمتوسطة يُثبّت تلقائياً <strong>CastBay v1.15.1</strong> (Android 6+)، ومع الأقل فئة يُثبّت <strong>LiteCast v0.3.7</strong> (Android 5.0+).</li>
-              <li data-i18n="iosStep2">لا تحتاج أي تطبيق على الآيفون: اسحب <strong>مركز التحكم (Control Center)</strong> ← اضغط <strong>انعكاس الشاشة (Screen Mirroring)</strong>.</li>
-              <li data-i18n="iosStep3">اختر اسم تلفازك وستنعكس شاشة الآيفون بالكامل مع الصوت بدقة عالية فوراً.</li>
+              <li data-i18n="iosStep1">يُثبّت تلقائياً مع النسخة: CastBay v1.15.1 (Android 6+) أو LiteCast v0.3.7 (الأقل فئة / Android 5+) مع تفعيل الظهور التلقائي.</li>
+              <li data-i18n="iosStep2">لا تحتاج أي تطبيق على الآيفون: اسحب مركز التحكم (Control Center) ← اضغط انعكاس الشاشة (Screen Mirroring).</li>
+              <li data-i18n="iosStep3">اختر اسم تلفازك وستنعكس شاشة الآيفون بالكامل مع الصوت فوراً.</li>
             </ol>
           </div>
 
@@ -141,11 +215,35 @@
               <strong data-i18n="andMirrorTitle">عكس شاشة الأندرويد كاملة بالصوت (Cast / Miracast / DLNA)</strong>
             </div>
             <ol class="mirror-steps">
-              <li data-i18n="andStep1"><strong>Android TV / Google TV:</strong> المنصة تحمي وتفعّل <code>Chromecast built-in</code> تلقائياً — افتح <strong>بث الشاشة (Cast / Smart View / Google Home)</strong> من هاتفك مباشرة.</li>
-              <li data-i18n="andStep2"><strong>تلفازات AOSP بـ Miracast:</strong> اختصار <strong>عكس شاشة الهاتف</strong> مدمج داخل مركز التحكم في اللانشر لفتح المستقبل بضغطة ريموت.</li>
-              <li data-i18n="andStep3"><strong>أي تلفاز آخر + نقل الملفات:</strong> بث الفيديو DLNA جاهز في CastBay/LiteCast، ومع النسخة القياسية يتوفر <strong>LocalSend</strong> لنقل الصور والفيديو من الهاتف للتلفاز فوراً.</li>
+              <li data-i18n="andStep1">Android TV / Google TV: نحمي ونفعّل Chromecast built-in تلقائياً — اضغط بث الشاشة (Cast / Smart View / Google Home) من هاتفك.</li>
+              <li data-i18n="andStep2">تلفازات AOSP بـ Miracast: اختصار عكس الشاشة مدمج في مركز التحكم داخل اللانشر وزر فتح مباشر أعلاه.</li>
+              <li data-i18n="andStep3">أي تلفاز آخر + نقل الملفات: DLNA جاهز في CastBay/LiteCast ومع القياسية يتوفر LocalSend بضغطة زر.</li>
             </ol>
           </div>
+        </div>
+
+        <div class="remote-divider">
+          <div class="card-head compact-head">
+            <div>
+              <h3 class="subhead no-top" data-i18n="phoneTitle">ريموت الهاتف باللمس والكيبورد وإرسال روابط YouTube (QR فوري)</h3>
+              <p class="card-sub" data-i18n="phoneDesc">امسح رمز QR بكاميرا هاتفك — مع خيار Protocol v2 الذي يعمل حتى بعد إطفاء خيارات المطور للأبد.</p>
+            </div>
+            <div class="row">
+              <button id="startRemoteBtn" class="btn secondary" type="button" data-i18n="startRemoteBtn">تشغيل ريموت QR (ADB)</button>
+              <button id="startRemoteV2Btn" class="btn secondary" type="button" data-i18n="startRemoteV2Btn">ريموت بدون ADB (Protocol v2)</button>
+              <button id="stopRemoteBtn" class="btn ghost hidden" type="button" data-i18n="stopRemoteBtn">إيقاف الريموت</button>
+            </div>
+          </div>
+
+          <details class="expander">
+            <summary data-i18n="v2PairSummary">إقران لمرة واحدة ببروتوكول Google TV v2 (يعمل بدون خيارات المطور للأبد)</summary>
+            <div class="row mt">
+              <button id="v2PairStartBtn" class="btn secondary" type="button" data-i18n="v2PairStartBtn">إظهار كود الإقران على التلفاز</button>
+              <input id="v2PairCode" type="text" placeholder="كود الـ 6 أحرف من الشاشة (مثل A1B2C3)" dir="ltr" />
+              <button id="v2PairConfirmBtn" class="btn primary" type="button" data-i18n="v2PairConfirmBtn">تأكيد الإقران</button>
+            </div>
+          </details>
+          <div id="phoneRemoteBox" class="remote-qr-box hidden"></div>
         </div>
       </section>
     </main>
@@ -171,12 +269,29 @@
             <span class="card-sub" data-i18n="autoCheckDesc">يتحقق مباشرة من GitHub API ويعرض أحدث إصدار ورقم commit تلقائياً.</span>
           </div>
         </label>
+        <label class="toggle-row">
+          <input id="autoApplyToggle" type="checkbox" />
+          <div>
+            <strong data-i18n="autoApplyTitle">تحديث تلقائي آمن للمحرك المحلي (Fast-Forward فقط)</strong>
+            <span class="card-sub" data-i18n="autoApplyDesc">عند ربط المحرك، يحدّث النسخة المحلية تلقائياً فقط إذا كانت نظيفة.</span>
+          </div>
+        </label>
         <div id="updateStatusBox" class="probe-summary"></div>
         <div class="row">
           <button id="manualCheckBtn" class="btn primary" type="button" data-i18n="manualCheckBtn">فحص التحديثات يدوياً الآن</button>
-          <a class="btn secondary" href="https://github.com/mosa0114/aura-tv-os/commits/main" target="_blank" rel="noopener noreferrer" data-i18n="changelogBtn">سجل التحديثات (GitHub)</a>
+          <button id="applyUpdateBtn" class="btn secondary" type="button" data-i18n="applyUpdateBtn">تحديث المحرك الآن</button>
+          <a class="btn ghost" href="https://github.com/mosa0114/aura-tv-os/commits/main" target="_blank" rel="noopener noreferrer" data-i18n="changelogBtn">سجل GitHub</a>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Post-Success Security Reminder Modal -->
+  <div id="securityModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 data-i18n="modalTitle">تم التحويل بنجاح — خطوة أمان مهمة</h3>
+      <p data-i18n="modalBody">بعد التأكد من عمل الواجهة الجديدة ومستقبل عكس الشاشة (وفحصهما بعد إعادة تشغيل التلفاز)، يرجى الدخول إلى إعدادات التلفاز ← خيارات المطور وإيقاف تصحيح الشبكة / USB Debugging لحماية التلفاز.</p>
+      <button id="closeModalBtn" class="btn primary" type="button" data-i18n="modalOk">فهمت، إغلاق</button>
     </div>
   </div>
 

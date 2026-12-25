@@ -137,6 +137,50 @@ describe('tv-studio local server security (127.0.0.1, Host, Origin, Session Toke
         body: JSON.stringify({ target: '192.168.1.45', tier: 'lite' }),
       });
       expect(badTier.status).toBe(400);
+
+      // 9. Exact trusted public HTTPS web origin (https://mosa0114.github.io) works ONLY with valid token + emits PNA header
+      const webPreflight = await new Promise<{ status: number; headers: http.IncomingHttpHeaders }>((resolve, reject) => {
+        const req = http.request(
+          {
+            host: '127.0.0.1',
+            port: handle.port,
+            path: '/api/ping',
+            method: 'OPTIONS',
+            headers: { Origin: 'https://mosa0114.github.io' },
+          },
+          (res) => {
+            res.resume();
+            res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers }));
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+      expect(webPreflight.status).toBe(204);
+      expect(webPreflight.headers['access-control-allow-origin']).toBe('https://mosa0114.github.io');
+      expect(webPreflight.headers['access-control-allow-private-network']).toBe('true');
+
+      const webNoToken = await rawHttpRequest({
+        port: handle.port,
+        path: '/api/ping',
+        headers: { Origin: 'https://mosa0114.github.io' },
+      });
+      expect(webNoToken.status).toBe(403);
+
+      const webWithToken = await rawHttpRequest({
+        port: handle.port,
+        path: '/api/ping',
+        headers: { Origin: 'https://mosa0114.github.io', 'X-Aura-Token': srv.token },
+      });
+      expect(webWithToken.status).toBe(200);
+
+      // Look-alike subdomain/suffix attack MUST be rejected with 403
+      const evilLookalike = await rawHttpRequest({
+        port: handle.port,
+        path: '/api/ping',
+        headers: { Origin: 'https://mosa0114.github.io.evil.com', 'X-Aura-Token': srv.token },
+      });
+      expect(evilLookalike.status).toBe(403);
     } finally {
       await handle.close();
     }

@@ -135,6 +135,10 @@ export function createStudioServer() {
 
   app.use('/api', createLocalSecurityMiddleware(() => boundPort, token));
 
+  app.get('/api/ping', (_req, res) => {
+    res.json({ ok: true, bridgeVersion: '4.0.0', host: '127.0.0.1', port: boundPort });
+  });
+
   app.get('/api/catalog', async (_req, res) => {
     try {
       const entries = await loadCatalogManifest();
@@ -648,9 +652,13 @@ if (isMain) {
   const port = Number(process.env.AURATV_PORT ?? 4177);
   const srv = createStudioServer();
   srv.start(port).then((handle) => {
-    console.log(`AuraTV Studio running securely on 127.0.0.1:${handle.port}`);
-    console.log(`Open: ${handle.url}`);
-    if (process.env.AURATV_OPEN_BROWSER === '1') {
+    const webUrl = `https://mosa0114.github.io/aura-tv-os/#bridge=${encodeURIComponent(`http://127.0.0.1:${handle.port}`)}&token=${handle.token}`;
+    console.log(`AuraTV Bridge running securely on 127.0.0.1:${handle.port}`);
+    console.log(`Web Platform (Direct Probe & Install): ${webUrl}`);
+    console.log(`Local Fallback: ${handle.url}`);
+    if (process.env.AURATV_OPEN_WEB === '1') {
+      openInBrowser(webUrl);
+    } else if (process.env.AURATV_OPEN_BROWSER === '1') {
       openInBrowser(handle.url);
     }
   });
