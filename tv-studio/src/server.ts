@@ -15,11 +15,17 @@ import { loadCatalogManifest } from '../../tv-engine/src/catalog/apk-verifier.js
 import { probeDevice } from '../../tv-engine/src/probe/tv-probe.js';
 import { executeRestore } from '../../tv-engine/src/safety/baseline-store.js';
 import {
+  assertValidDnsProvider,
   assertValidTier,
   runTransform,
   verifyPostReboot,
+  type AdblockDnsProvider,
   type SpeedTier,
 } from '../../tv-engine/src/optimizer/transform-engine.js';
+import {
+  createPhoneRemoteBridge,
+  type PhoneRemoteHandle,
+} from './phone-remote.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
@@ -40,6 +46,7 @@ export function createStudioServer() {
   const token = generateSessionToken();
   let boundPort = 4177;
   let activeMutationOp: string | null = null;
+  let activePhoneRemote: { handle: PhoneRemoteHandle; target: string } | null = null;
 
   async function withMutationLock<T>(opName: string, res: express.Response, fn: () => Promise<T>): Promise<void> {
     if (activeMutationOp) {
@@ -150,9 +157,10 @@ export function createStudioServer() {
   app.post('/api/transform', async (req, res) => {
     await withMutationLock('transform', res, async () => {
       try {
-        const { target, tier, launcherId, extraAppIds, moderateOptInPackages, dryRun } = req.body as {
+        const { target, tier, adblockDns, launcherId, extraAppIds, moderateOptInPackages, dryRun } = req.body as {
           target?: string;
           tier?: SpeedTier;
+          adblockDns?: AdblockDnsProvider;
           launcherId?: string;
           extraAppIds?: string[];
           moderateOptInPackages?: string[];
@@ -163,6 +171,7 @@ export function createStudioServer() {
           return;
         }
         const validatedTier = assertValidTier(tier ?? 'balanced');
+        const validatedDns = assertValidDnsProvider(adblockDns ?? 'none');
         const catalog = await loadCatalogManifest();
         const launcherEntry = launcherId
           ? catalog.find((e) => e.id === launcherId && e.kind === 'launcher')
@@ -178,6 +187,7 @@ export function createStudioServer() {
         const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
         const result = await runTransform(new ExecAdbRunner(adbPath, serial), {
           tier: validatedTier,
+          adblockDns: validatedDns,
           launcherEntry,
           extraApps,
           moderateOptInPackages: Array.isArray(moderateOptInPackages) ? moderateOptInPackages : [],
@@ -222,6 +232,40 @@ export function createStudioServer() {
     });
   });
 
+  app.post('/api/phone-remote/start', async (req, res) => {
+    try {
+      const { target } = req.body as { target?: string };
+      if (!target) {
+        res.status(400).json({ error: 'TV target IP[:port] is required to start Phone Remote' });
+        return;
+      }
+      if (activePhoneRemote) {
+        await activePhoneRemote.handle.close();
+        activePhoneRemote = null;
+      }
+      const adbPath = await bootstrapAdb(TOOLS_DIR);
+      const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
+      const bridge = createPhoneRemoteBridge({
+        getRunner: async () => new ExecAdbRunner(adbPath, serial),
+      });
+      const handle = await bridge.start(4178);
+      activePhoneRemote = { handle, target: serial };
+      pushLog(`Phone Remote Bridge started at ${handle.url} (PIN: ${handle.pin})`);
+      res.json({ running: true, url: handle.url, pin: handle.pin, target: serial });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/phone-remote/stop', async (_req, res) => {
+    if (activePhoneRemote) {
+      await activePhoneRemote.handle.close();
+      activePhoneRemote = null;
+      pushLog('Phone Remote Bridge stopped.');
+    }
+    res.json({ running: false });
+  });
+
   app.post('/api/restore', async (req, res) => {
     await withMutationLock('restore', res, async () => {
       try {
@@ -248,6 +292,40 @@ export function createStudioServer() {
         res.status(400).json({ error: (err as Error).message });
       }
     });
+  });
+
+  app.post('/api/phone-remote/start', async (req, res) => {
+    try {
+      const { target } = req.body as { target?: string };
+      if (!target) {
+        res.status(400).json({ error: 'TV target IP[:port] is required to start Phone Remote' });
+        return;
+      }
+      if (activePhoneRemote) {
+        await activePhoneRemote.handle.close();
+        activePhoneRemote = null;
+      }
+      const adbPath = await bootstrapAdb(TOOLS_DIR);
+      const serial = await connectDevice(new ExecAdbRunner(adbPath), target.trim());
+      const bridge = createPhoneRemoteBridge({
+        getRunner: async () => new ExecAdbRunner(adbPath, serial),
+      });
+      const handle = await bridge.start(4178);
+      activePhoneRemote = { handle, target: serial };
+      pushLog(`Phone Remote Bridge started at ${handle.url} (PIN: ${handle.pin})`);
+      res.json({ running: true, url: handle.url, pin: handle.pin, target: serial });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/phone-remote/stop', async (_req, res) => {
+    if (activePhoneRemote) {
+      await activePhoneRemote.handle.close();
+      activePhoneRemote = null;
+      pushLog('Phone Remote Bridge stopped.');
+    }
+    res.json({ running: false });
   });
 
   const start = (port = 4177): Promise<StudioHandle> =>

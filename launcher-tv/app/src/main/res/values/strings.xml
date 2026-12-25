@@ -43,6 +43,7 @@
     <string name="shortcut_bluetooth">Bluetooth &amp; Remotes</string>
     <string name="shortcut_screensaver">Screensaver / Sleep</string>
     <string name="shortcut_system">All System Settings</string>
+    <string name="shortcut_phone_share">Phone Connect (LocalSend)</string>
     <string name="shortcut_escape_stock">Open Stock Home / Recovery</string>
     <string name="settings_order">Layout</string>
     <string name="settings_shown">Shown</string>

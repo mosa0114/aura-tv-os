@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AuraTV Remote — ريموت الهاتف السريع</title>
+  <link rel="stylesheet" href="/remote.css" />
+</head>
+<body>
+  <main class="remote-shell">
+    <header class="r-head">
+      <div>
+        <h1>AuraTV Remote</h1>
+        <p id="rStatus" class="r-sub">متصل بالشبكة المحلية · بدون إعلانات</p>
+      </div>
+      <button class="icon-btn power" data-key="POWER" type="button" aria-label="Power">⏻</button>
+    </header>
+
+    <!-- Apple TV Siri Remote style Swipe Touchpad + D-Pad -->
+    <section id="touchpad" class="touchpad" aria-label="Swipe or tap directions">
+      <button class="dir up" data-key="UP" type="button">▲</button>
+      <div class="mid-row">
+        <button class="dir right" data-key="RIGHT" type="button">▶</button>
+        <button class="ok-btn" data-key="OK" type="button">OK</button>
+        <button class="dir left" data-key="LEFT" type="button">◀</button>
+      </div>
+      <button class="dir down" data-key="DOWN" type="button">▼</button>
+      <span class="pad-hint">اسحب بإصبعك أو اضغط للتنقل</span>
+    </section>
+
+    <section class="nav-row">
+      <button class="pill-btn" data-key="BACK" type="button">رجوع ↩</button>
+      <button class="pill-btn accent" data-key="HOME" type="button">الرئيسية ⌂</button>
+      <button class="pill-btn" data-key="MENU" type="button">القائمة ☰</button>
+    </section>
+
+    <section class="media-row">
+      <button class="pill-btn" data-key="VOL_DOWN" type="button">صوت −</button>
+      <button class="pill-btn" data-key="MUTE" type="button">كتم</button>
+      <button class="pill-btn" data-key="VOL_UP" type="button">صوت +</button>
+      <button class="pill-btn" data-key="PLAY_PAUSE" type="button">تشغيل / إيقاف ⏯</button>
+    </section>
+
+    <!-- Instant Keyboard Typing -->
+    <section class="card">
+      <h2>كتابة سريعة على التلفاز</h2>
+      <div class="input-row">
+        <input id="kbInput" type="text" placeholder="اكتب اسم فيديو أو بحث بالإنجليزية..." dir="ltr" />
+        <button id="sendTextBtn" class="send-btn" type="button">إرسال</button>
+        <button class="pill-btn small" data-key="DEL" type="button">⌫</button>
+      </div>
+    </section>
+
+    <!-- Instant Cast / Open Link on TV -->
+    <section class="card">
+      <h2>إرسال رابط أو فيديو YouTube للتلفاز</h2>
+      <div class="input-row">
+        <input id="urlInput" type="url" placeholder="https://youtu.be/..." dir="ltr" />
+        <button id="castUrlBtn" class="send-btn accent" type="button">افتح بالتلفاز</button>
+      </div>
+    </section>
+  </main>
+  <script src="/remote.js"></script>
+</body>
+</html>

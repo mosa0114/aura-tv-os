@@ -49,6 +49,7 @@ private sealed interface ControlItem {
     data object ThemeRow : ControlItem
     data object LanguageRow : ControlItem
     data class ShortcutRow(val shortcut: ResolvedShortcut) : ControlItem
+    data object PhoneShareRow : ControlItem
     data object EscapeHatchRow : ControlItem
     data class Toggle(val tile: LauncherTile) : ControlItem
     data object ResetOrder : ControlItem
@@ -62,6 +63,7 @@ fun SettingsScreen(
     language: AuraLanguage,
     ram: RamSnapshot,
     shortcuts: List<ResolvedShortcut>,
+    phoneShareIntent: Intent?,
     onCycleTheme: () -> Unit,
     onCycleLanguage: () -> Unit,
     onLaunchShortcut: (Intent) -> Unit,
@@ -78,6 +80,7 @@ fun SettingsScreen(
         add(ControlItem.LanguageRow)
 
         add(ControlItem.Header(stringResource(R.string.settings_shortcuts)))
+        if (phoneShareIntent != null) add(ControlItem.PhoneShareRow)
         shortcuts.forEach { add(ControlItem.ShortcutRow(it)) }
         add(ControlItem.EscapeHatchRow)
 
@@ -125,6 +128,7 @@ fun SettingsScreen(
                     ControlItem.ThemeRow -> "theme"
                     ControlItem.LanguageRow -> "lang"
                     is ControlItem.ShortcutRow -> "sc:${item.shortcut.kind.name}"
+                    ControlItem.PhoneShareRow -> "phoneshare"
                     ControlItem.EscapeHatchRow -> "escape"
                     is ControlItem.Toggle -> item.tile.key
                     ControlItem.ResetOrder -> "reset"
@@ -181,6 +185,15 @@ fun SettingsScreen(
                     ) { color ->
                         BasicText(
                             shortcutLabel(item.shortcut.kind),
+                            style = TextStyle(color = color, fontSize = 17.sp, fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold),
+                        )
+                    }
+                    ControlItem.PhoneShareRow -> FocusRow(
+                        onClick = { phoneShareIntent?.let(onLaunchShortcut) },
+                        modifier = focusModifier.fillMaxWidth(),
+                    ) { color ->
+                        BasicText(
+                            stringResource(R.string.shortcut_phone_share),
                             style = TextStyle(color = color, fontSize = 17.sp, fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold),
                         )
                     }

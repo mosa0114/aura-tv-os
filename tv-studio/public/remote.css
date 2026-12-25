@@ -1,0 +1,129 @@
+:root {
+  --bg: #08090c;
+  --surface: rgba(28, 30, 38, 0.92);
+  --border: rgba(255, 255, 255, 0.14);
+  --text: #f5f5f7;
+  --muted: #9ca3af;
+  --accent: #0a84ff;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at top, #1b2234 0%, var(--bg) 60%);
+  color: var(--text);
+  font-family: -apple-system, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  display: flex;
+  justify-content: center;
+  padding: 18px 14px 36px;
+}
+.remote-shell {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.r-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+h1 { margin: 0; font-size: 1.3rem; }
+h2 { margin: 0 0 10px; font-size: 0.92rem; color: var(--muted); }
+.r-sub { margin: 3px 0 0; font-size: 0.8rem; color: #86efac; }
+.icon-btn.power {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 69, 58, 0.45);
+  background: rgba(255, 69, 58, 0.18);
+  color: #ff8a82;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.touchpad {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 30px;
+  padding: 20px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  touch-action: none;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.mid-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 12px;
+}
+.dir {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.ok-btn {
+  width: 86px;
+  height: 86px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dir:active, .ok-btn:active, .pill-btn:active, .send-btn:active {
+  transform: scale(0.94);
+  background: rgba(10, 132, 255, 0.45);
+}
+.pad-hint { font-size: 0.74rem; color: var(--muted); }
+.nav-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.media-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pill-btn {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 12px 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pill-btn.small { padding: 10px 12px; }
+.pill-btn.accent, .send-btn.accent { background: var(--accent); border-color: transparent; color: #fff; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 14px;
+}
+.input-row { display: flex; gap: 8px; }
+input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(8, 9, 12, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 0.9rem;
+}
+.send-btn {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  padding: 10px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}

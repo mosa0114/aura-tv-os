@@ -48,6 +48,10 @@ export interface DeviceProbeReport {
     transition: number;
     animator: number;
   };
+  privateDns?: {
+    mode: string;
+    specifier: string;
+  };
 }
 
 function cleanProp(raw: string): string {
@@ -137,6 +141,8 @@ export async function probeDevice(
     winScaleRes,
     transScaleRes,
     animScaleRes,
+    dnsModeRes,
+    dnsSpecRes,
   ] = await Promise.all([
     runner.shell('getprop ro.product.manufacturer'),
     runner.shell('getprop ro.product.model'),
@@ -150,6 +156,8 @@ export async function probeDevice(
     runner.shell('settings get global window_animation_scale'),
     runner.shell('settings get global transition_animation_scale'),
     runner.shell('settings get global animator_duration_scale'),
+    runner.shell('settings get global private_dns_mode'),
+    runner.shell('settings get global private_dns_specifier'),
   ]);
 
   let homeCandidates = parseHomeCandidates(homeRes.stdout);
@@ -226,6 +234,16 @@ export async function probeDevice(
       window: parseScale(winScaleRes.stdout),
       transition: parseScale(transScaleRes.stdout),
       animator: parseScale(animScaleRes.stdout),
+    },
+    privateDns: {
+      mode: (() => {
+        const v = cleanProp(dnsModeRes.stdout);
+        return !v || v === 'null' ? 'opportunistic' : v;
+      })(),
+      specifier: (() => {
+        const v = cleanProp(dnsSpecRes.stdout);
+        return !v || v === 'null' ? '' : v;
+      })(),
     },
   };
 }

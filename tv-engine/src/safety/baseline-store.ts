@@ -24,6 +24,10 @@ export interface BaselineSnapshot {
     transition: number;
     animator: number;
   };
+  privateDns?: {
+    mode: string;
+    specifier: string;
+  };
 }
 
 export interface ChangelogEntry {
@@ -83,6 +87,7 @@ export async function ensureImmutableBaseline(
     enabledPackages: [...probe.enabledPackages],
     disabledPackages: [...probe.disabledPackages],
     animationScales: { ...probe.animationScales },
+    privateDns: probe.privateDns ? { ...probe.privateDns } : undefined,
   };
 
   try {
@@ -159,9 +164,18 @@ export async function markActionStatus(
 
 const ALLOWED_RESTORE_ENABLE = /^pm enable [a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/;
 const ALLOWED_RESTORE_SCALE = /^settings put global (window_animation_scale|transition_animation_scale|animator_duration_scale) \d+(\.\d+)?$/;
+const ALLOWED_RESTORE_DNS_MODE = /^settings put global private_dns_mode (off|opportunistic|hostname)$/;
+const ALLOWED_RESTORE_DNS_SPEC = /^settings put global private_dns_specifier [a-zA-Z0-9.-]{3,128}$/;
+const ALLOWED_RESTORE_DNS_DEL = /^settings delete global private_dns_specifier$/;
 
 function isSafeRestoreCommand(cmd: string): boolean {
-  return ALLOWED_RESTORE_ENABLE.test(cmd) || ALLOWED_RESTORE_SCALE.test(cmd);
+  return (
+    ALLOWED_RESTORE_ENABLE.test(cmd) ||
+    ALLOWED_RESTORE_SCALE.test(cmd) ||
+    ALLOWED_RESTORE_DNS_MODE.test(cmd) ||
+    ALLOWED_RESTORE_DNS_SPEC.test(cmd) ||
+    ALLOWED_RESTORE_DNS_DEL.test(cmd)
+  );
 }
 
 export async function readChangelog(
@@ -216,21 +230,38 @@ export async function buildRestoreCommands(
     pushSafeUnique(`pm enable ${GOOGLE_TV_SETUPWRAITH}`);
   }
 
-  // Priority 2: Replay every validated WAL undo command in reverse order (skip animation scales when baseline exists)
+  // Priority 2: Replay every validated WAL undo command in reverse order (skip animation scales & DNS when baseline exists)
   for (let i = changelog.length - 1; i >= 0; i--) {
     const entry = changelog[i];
     if (!entry.undoCmd) continue;
-    if (baseline && ALLOWED_RESTORE_SCALE.test(entry.undoCmd.trim())) {
+    const trimmedUndo = entry.undoCmd.trim();
+    if (baseline && ALLOWED_RESTORE_SCALE.test(trimmedUndo)) {
       continue;
     }
-    pushSafeUnique(entry.undoCmd);
+    if (
+      baseline?.privateDns &&
+      (ALLOWED_RESTORE_DNS_MODE.test(trimmedUndo) ||
+        ALLOWED_RESTORE_DNS_SPEC.test(trimmedUndo) ||
+        ALLOWED_RESTORE_DNS_DEL.test(trimmedUndo))
+    ) {
+      continue;
+    }
+    pushSafeUnique(trimmedUndo);
   }
 
-  // Priority 3: Restore exact immutable baseline animation scales last
+  // Priority 3: Restore exact immutable baseline animation scales & Private DNS last
   if (baseline) {
     pushSafeUnique(`settings put global window_animation_scale ${baseline.animationScales.window}`);
     pushSafeUnique(`settings put global transition_animation_scale ${baseline.animationScales.transition}`);
     pushSafeUnique(`settings put global animator_duration_scale ${baseline.animationScales.animator}`);
+    if (baseline.privateDns) {
+      pushSafeUnique(`settings put global private_dns_mode ${baseline.privateDns.mode}`);
+      if (baseline.privateDns.specifier) {
+        pushSafeUnique(`settings put global private_dns_specifier ${baseline.privateDns.specifier}`);
+      } else {
+        pushSafeUnique('settings delete global private_dns_specifier');
+      }
+    }
   }
 
   return ordered;

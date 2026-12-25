@@ -144,4 +144,25 @@ describe('immutable baseline and WAL changelog', () => {
       'settings put global window_animation_scale 1',
     ]);
   });
+
+  it('restores original Private DNS mode and specifier cleanly from baseline', async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'auratv-dns-rb-'));
+    await ensureImmutableBaseline(
+      tmp,
+      makeProbe({
+        deviceId: 'SERDNS1',
+        privateDns: { mode: 'off', specifier: '' },
+      }),
+    );
+    await recordPreAction(
+      tmp,
+      'SERDNS1',
+      'adblock-dns-mode',
+      'settings put global private_dns_mode hostname',
+      'settings put global private_dns_mode off',
+    );
+    const cmds = await buildRestoreCommands(tmp, 'SERDNS1');
+    expect(cmds).toContain('settings put global private_dns_mode off');
+    expect(cmds).toContain('settings delete global private_dns_specifier');
+  });
 });

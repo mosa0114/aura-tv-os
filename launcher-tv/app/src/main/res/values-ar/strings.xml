@@ -43,6 +43,7 @@
     <string name="shortcut_bluetooth">البلوتوث والريموت</string>
     <string name="shortcut_screensaver">شاشة التوقف / السكون</string>
     <string name="shortcut_system">كافة إعدادات التلفاز</string>
+    <string name="shortcut_phone_share">ربط الهاتف ومشاركة الملفات (LocalSend)</string>
     <string name="shortcut_escape_stock">الشاشة الأصلية / الطوارئ</string>
     <string name="settings_order">الترتيب</string>
     <string name="settings_shown">ظاهر</string>

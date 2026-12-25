@@ -40,6 +40,17 @@ const I18N = {
     tierBalancedDesc: 'تعطيل اللانشر الأصلي + setupwraith مع تحقق keyevent 3 + حزم safe فقط + AOT.',
     tierMax: 'أقصى سرعة (Max Speed)',
     tierMaxDesc: 'المتوازن + تعطيل التوصيات + نوافذ 0.0x مع إبقاء حركة التركيز 0.5x ناعمة.',
+    dnsTitle: 'حجب الإعلانات على مستوى النظام (Private DNS — بدون استهلاك رام وقابل للاسترجاع)',
+    dnsNone: 'إبقاء DNS التلفاز الأصلي',
+    dnsNoneDesc: 'بدون تعديل إعدادات DNS (مناسب إذا كنت تستخدم VPN).',
+    dnsAdguard: 'AdGuard DNS (موصى به — حجب الإعلانات)',
+    dnsAdguardDesc: 'يحجب الإعلانات والتتبع داخل التطبيقات والمتصفح عبر dns.adguard-dns.com (Android 9+).',
+    dnsMullvad: 'Mullvad AdBlock DNS (خصوصية عالية)',
+    dnsMullvadDesc: 'خادم DNS مفتوح ومضاد للإعلانات والتتبع عبر adblock.dns.mullvad.net (Android 9+).',
+    phoneTitle: 'ربط الهاتف السريع بالتلفاز (ريموت باللمس + كيبورد + إرسال روابط بدون تطبيق)',
+    phoneDesc: 'افتح الرابط من متصفح iPhone أو Android على نفس الواي فاي للتحكم بالتلفاز باللمس والكتابة السريعة وإرسال روابط YouTube بضغطة زر (محمي برمز PIN من 6 أرقام).',
+    startRemoteBtn: 'تفعيل ربط الهاتف الآن',
+    stopRemoteBtn: 'إيقاف الربط',
     moderateSummary: 'خيارات متقدمة: حزم Moderate (لا تُعطَّل تلقائياً — تتطلب موافقة يدوية)',
     actionsTitle: 'التنفيذ والتحقق والاسترجاع',
     clearLogBtn: 'مسح السجل',
@@ -77,6 +88,17 @@ const I18N = {
     tierBalancedDesc: 'Safe brand debloat + stock launcher & setupwraith disable with keyevent 3 check + AOT.',
     tierMax: 'Max Speed',
     tierMaxDesc: 'Balanced + recommendations disabled + 0.0x window/transition while keeping 0.5x focus animations.',
+    dnsTitle: 'System-Wide Ad-Blocking (Reversible Private DNS — Zero RAM)',
+    dnsNone: 'Keep TV Default DNS',
+    dnsNoneDesc: 'Leave DNS untouched (recommended if you run a VPN).',
+    dnsAdguard: 'AdGuard DNS (Recommended Ad-Block)',
+    dnsAdguardDesc: 'Blocks in-app ads and trackers via dns.adguard-dns.com (Android 9+).',
+    dnsMullvad: 'Mullvad AdBlock DNS (Privacy-First)',
+    dnsMullvadDesc: 'Open ad-blocking DNS-over-TLS via adblock.dns.mullvad.net (Android 9+).',
+    phoneTitle: 'Instant Phone-to-TV Hub (Touchpad Remote + Keyboard + Cast Links)',
+    phoneDesc: 'Open the local URL on any iPhone or Android browser on your Wi-Fi for instant swipe remote, keyboard typing, and 1-tap YouTube casting (protected by a 6-digit PIN).',
+    startRemoteBtn: 'Start Phone Remote',
+    stopRemoteBtn: 'Stop Remote',
     moderateSummary: 'Advanced: Moderate Packages (Never Auto-Disabled — Explicit Opt-In)',
     actionsTitle: 'Execute, Verify Reboot & Restore',
     clearLogBtn: 'Clear Log',
@@ -294,10 +316,12 @@ function renderProbe(report) {
 function selectedValues() {
   const target = document.getElementById('tvTarget').value.trim();
   const tier = document.querySelector('input[name="tier"]:checked')?.value || 'balanced';
+  const adblockDns = document.querySelector('input[name="adblockDns"]:checked')?.value || 'none';
   const launcherId = selectedLauncherId || document.querySelector('input[name="launcher"]:checked')?.value;
   return {
     target,
     tier,
+    adblockDns,
     launcherId,
     extraAppIds: [...selectedExtraAppIds],
     moderateOptInPackages: [...selectedModeratePkgs],
@@ -457,6 +481,35 @@ document.getElementById('restoreBtn').addEventListener('click', async () => {
     setStatus('error');
   } finally {
     setBusy(false);
+  }
+});
+
+document.getElementById('startRemoteBtn').addEventListener('click', async () => {
+  try {
+    const target = document.getElementById('tvTarget').value.trim();
+    const res = await api('/api/phone-remote/start', 'POST', { target });
+    const box = document.getElementById('phoneRemoteBox');
+    box.classList.remove('hidden');
+    box.replaceChildren(
+      makeProbeKv(lang === 'ar' ? 'رابط الهاتف (افتحه من iPhone/Android)' : 'Phone URL (Open on iPhone/Android)', res.url, true),
+      makeProbeKv(lang === 'ar' ? 'رمز الأمان (PIN)' : '6-Digit Security PIN', res.pin, true),
+      makeProbeKv(lang === 'ar' ? 'التلفاز المرتبط' : 'Linked TV', res.target, true),
+    );
+    document.getElementById('stopRemoteBtn').classList.remove('hidden');
+    logLine(`Phone Remote active: ${res.url} (PIN ${res.pin})`);
+  } catch (err) {
+    logLine(`[ERROR] ${err.message}`);
+  }
+});
+
+document.getElementById('stopRemoteBtn').addEventListener('click', async () => {
+  try {
+    await api('/api/phone-remote/stop', 'POST', {});
+    document.getElementById('phoneRemoteBox').classList.add('hidden');
+    document.getElementById('stopRemoteBtn').classList.add('hidden');
+    logLine('Phone Remote stopped.');
+  } catch (err) {
+    logLine(`[ERROR] ${err.message}`);
   }
 });
 

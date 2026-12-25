@@ -65,6 +65,36 @@
       "certSha256": "109735aa24fe85e2e1623ebb3b1ecc4bf4263f4c6374e4411d646bfa2eda482a",
       "notesAr": "عميل يوتيوب مفتوح المصدر بدون إعلانات — غير مؤشر افتراضياً ومثبّت ببصمة شهادة التوقيع الجديدة بعد تدوير المفاتيح.",
       "notesEn": "Open-source ad-free YouTube client — unchecked by default, pinned to post-key-rotation signing certificate."
+    },
+    {
+      "id": "localsend-arm32",
+      "name": "LocalSend (32-bit Android TV — Phone File/Video/APK Share)",
+      "kind": "app",
+      "packageName": "org.localsend.localsend_app",
+      "version": "1.19.1",
+      "license": "MIT",
+      "openSource": true,
+      "defaultSelected": false,
+      "url": "https://github.com/localsend/localsend/releases/download/v1.19.1/LocalSend-1.19.1-android-arm32v7.apk",
+      "sha256": "a58b36731b6a93b33c25519dfc3843b30a6c84ea49c0867f4fbfde759e122354",
+      "certSha256": "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6",
+      "notesAr": "إرسال الصور والفيديو والملفات والروابط من iPhone/Android للتلفاز عبر Wi-Fi بضغطة زر (معمارية armeabi-v7a لمعظم التلفازات).",
+      "notesEn": "AirDrop-like open-source Wi-Fi sharing from iPhone/Android to TV (armeabi-v7a for most 32-bit Android TVs)."
+    },
+    {
+      "id": "localsend-arm64",
+      "name": "LocalSend (64-bit Android TV — Phone File/Video/APK Share)",
+      "kind": "app",
+      "packageName": "org.localsend.localsend_app",
+      "version": "1.19.1",
+      "license": "MIT",
+      "openSource": true,
+      "defaultSelected": false,
+      "url": "https://github.com/localsend/localsend/releases/download/v1.19.1/LocalSend-1.19.1-android-arm64v8.apk",
+      "sha256": "9e392521bab55d38a893b506da66700a5712b874fea63182932ed0b8aa8ccf2d",
+      "certSha256": "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6",
+      "notesAr": "نسخة 64-bit من LocalSend للتلفازات الحديثة (arm64-v8a) لمشاركة الملفات من الهاتف بسرعة فائقة.",
+      "notesEn": "64-bit arm64-v8a build of LocalSend for modern Android TV boxes and TVs."
     }
   ]
 }

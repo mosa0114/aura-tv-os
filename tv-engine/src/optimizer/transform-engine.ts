@@ -16,9 +16,16 @@ import {
 } from '../safety/baseline-store.js';
 
 export type SpeedTier = 'light' | 'balanced' | 'max';
+export type AdblockDnsProvider = 'none' | 'adguard' | 'mullvad';
+
+export const ADBLOCK_DNS_HOSTNAMES: Record<Exclude<AdblockDnsProvider, 'none'>, string> = {
+  adguard: 'dns.adguard-dns.com',
+  mullvad: 'adblock.dns.mullvad.net',
+};
 
 export interface TransformOptions {
   tier: SpeedTier;
+  adblockDns?: AdblockDnsProvider;
   launcherEntry: CatalogEntry;
   extraApps: CatalogEntry[];
   moderateOptInPackages: string[];
@@ -45,6 +52,7 @@ export interface TransformResult {
 }
 
 const VALID_TIERS: ReadonlySet<string> = new Set(['light', 'balanced', 'max']);
+const VALID_DNS_PROVIDERS: ReadonlySet<string> = new Set(['none', 'adguard', 'mullvad']);
 const VALID_PKG_REGEX = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/;
 const VALID_COMPONENT_REGEX = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+\/[a-zA-Z0-9_.$]+$/;
 const TV_RECOMMENDATIONS_PKG = 'com.google.android.tvrecommendations';
@@ -56,6 +64,14 @@ export function assertValidTier(tier: unknown): SpeedTier {
     throw new Error(`Invalid tier "${String(tier)}" (must be one of: light, balanced, max)`);
   }
   return tier as SpeedTier;
+}
+
+export function assertValidDnsProvider(provider: unknown): AdblockDnsProvider {
+  const val = provider ?? 'none';
+  if (typeof val !== 'string' || !VALID_DNS_PROVIDERS.has(val)) {
+    throw new Error(`Invalid adblockDns provider "${String(val)}" (must be: none, adguard, mullvad)`);
+  }
+  return val as AdblockDnsProvider;
 }
 
 function assertPackageName(pkg: string): string {
@@ -167,6 +183,7 @@ export async function runTransform(
   opts: TransformOptions,
 ): Promise<TransformResult> {
   const tier = assertValidTier(opts.tier);
+  const adblockDns = assertValidDnsProvider(opts.adblockDns);
   const launcherPkg = assertPackageName(opts.launcherEntry.packageName);
   const safeHomeActivity = assertHomeActivity(opts.launcherEntry.homeActivity);
   const log = opts.onLog;
@@ -231,7 +248,14 @@ export async function runTransform(
   plannedCommands.push(`settings put global window_animation_scale ${scales.window}`);
   plannedCommands.push(`settings put global transition_animation_scale ${scales.transition}`);
   plannedCommands.push(`settings put global animator_duration_scale ${scales.animator}`);
+  const applyAdblockDns = adblockDns !== 'none' && probe.apiLevel >= 28;
+  if (applyAdblockDns) {
+    const dnsHost = ADBLOCK_DNS_HOSTNAMES[adblockDns];
+    plannedCommands.push('settings put global private_dns_mode hostname');
+    plannedCommands.push(`settings put global private_dns_specifier ${dnsHost}`);
+  }
   plannedCommands.push('pm trim-caches 999G');
+  plannedCommands.push('am kill-all');
   plannedCommands.push(`cmd package compile -m speed-profile -f ${launcherPkg}`);
   for (const app of opts.extraApps) {
     plannedCommands.push(`adb install -r <verified:${app.id}@${app.version}>`);
@@ -358,10 +382,40 @@ export async function runTransform(
     await markActionStatus(opts.backupsRoot, probe.deviceId, `scale-${key}`, res.exitCode === 0 ? 'applied' : 'failed');
   }
 
+  if (applyAdblockDns) {
+    const dnsHost = ADBLOCK_DNS_HOSTNAMES[adblockDns];
+    const origMode = probe.privateDns?.mode || 'opportunistic';
+    const origSpec = probe.privateDns?.specifier || '';
+    const undoSpec = origSpec
+      ? `settings put global private_dns_specifier ${origSpec}`
+      : 'settings delete global private_dns_specifier';
+
+    await recordPreAction(
+      opts.backupsRoot,
+      probe.deviceId,
+      'adblock-dns-mode',
+      'settings put global private_dns_mode hostname',
+      `settings put global private_dns_mode ${origMode}`,
+    );
+    const mRes = await runner.shell('settings put global private_dns_mode hostname');
+    await markActionStatus(opts.backupsRoot, probe.deviceId, 'adblock-dns-mode', mRes.exitCode === 0 ? 'applied' : 'failed');
+
+    await recordPreAction(
+      opts.backupsRoot,
+      probe.deviceId,
+      'adblock-dns-specifier',
+      `settings put global private_dns_specifier ${dnsHost}`,
+      undoSpec,
+    );
+    const sRes = await runner.shell(`settings put global private_dns_specifier ${dnsHost}`);
+    await markActionStatus(opts.backupsRoot, probe.deviceId, 'adblock-dns-specifier', sRes.exitCode === 0 ? 'applied' : 'failed');
+  }
+
   await runner.shell('pm trim-caches 999G');
+  await runner.shell('am kill-all');
   await runner.shell(`cmd package compile -m speed-profile -f ${launcherPkg}`, 60_000);
 
-  // Step 6: Optional extra verified apps
+  // Step 6: Optional extra verified apps + AOT speed-profile compile
   const installedApps = [opts.launcherEntry.id];
   if (opts.extraApps.length > 0) {
     log?.(`[6/6] Installing ${opts.extraApps.length} verified extra app(s)...`);
@@ -370,6 +424,8 @@ export async function runTransform(
       const res = await runner.exec(['install', '-r', apkPath], 120_000);
       if (res.exitCode === 0 && /success/i.test(res.stdout)) {
         installedApps.push(app.id);
+        const safeAppPkg = assertPackageName(app.packageName);
+        await runner.shell(`cmd package compile -m speed-profile -f ${safeAppPkg}`, 60_000);
       } else {
         log?.(`[warn] Extra app ${app.id} failed to install: ${res.stderr || res.stdout}`);
       }

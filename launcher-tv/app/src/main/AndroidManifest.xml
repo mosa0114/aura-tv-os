@@ -41,6 +41,7 @@
         </intent>
         <package android:name="com.google.android.apps.tv.launcherx" />
         <package android:name="com.google.android.tvlauncher" />
+        <package android:name="org.localsend.localsend_app" />
     </queries>
 
     <application

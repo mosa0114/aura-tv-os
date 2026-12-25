@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private var language by mutableStateOf(AuraLanguage.SYSTEM)
     private var ramSnapshot by mutableStateOf(RamSnapshot(0L, 0L))
     private var shortcuts by mutableStateOf<List<ResolvedShortcut>>(emptyList())
+    private var phoneShareIntent by mutableStateOf<Intent?>(null)
 
     override fun attachBaseContext(newBase: Context) {
         val savedLang = runCatching { LauncherPrefs(newBase).language() }.getOrDefault(AuraLanguage.SYSTEM)
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
         theme = repository.prefs.theme()
         language = repository.prefs.language()
         shortcuts = SafeSystemIntents.availableShortcuts(packageManager)
+        phoneShareIntent = SafeSystemIntents.resolvePhoneShareIntent(packageManager)
         ramSnapshot = readRam()
 
         val isHome = intent?.hasCategory(Intent.CATEGORY_HOME) == true
@@ -91,6 +93,7 @@ class MainActivity : ComponentActivity() {
                         language = language,
                         ram = ramSnapshot,
                         shortcuts = shortcuts,
+                        phoneShareIntent = phoneShareIntent,
                         onCycleTheme = {
                             val next = theme.next()
                             repository.prefs.setTheme(next)
@@ -133,6 +136,7 @@ class MainActivity : ComponentActivity() {
                         onOpenControlCenter = {
                             ramSnapshot = readRam()
                             shortcuts = SafeSystemIntents.availableShortcuts(packageManager)
+                            phoneShareIntent = SafeSystemIntents.resolvePhoneShareIntent(packageManager)
                             screen = Screen.CONTROL_CENTER
                         },
                     )
@@ -162,6 +166,7 @@ class MainActivity : ComponentActivity() {
         if (tile.action == TileAction.LauncherSettings) {
             ramSnapshot = readRam()
             shortcuts = SafeSystemIntents.availableShortcuts(packageManager)
+            phoneShareIntent = SafeSystemIntents.resolvePhoneShareIntent(packageManager)
             screen = Screen.CONTROL_CENTER
         } else if (!launcher.open(tile.action)) {
             toast(getString(R.string.toast_open_failed, tile.title))

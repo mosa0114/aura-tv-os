@@ -6,6 +6,7 @@ import { loadCatalogManifest } from '../catalog/apk-verifier.js';
 import { probeDevice } from '../probe/tv-probe.js';
 import { executeRestore } from '../safety/baseline-store.js';
 import {
+  assertValidDnsProvider,
   assertValidTier,
   runTransform,
   verifyPostReboot,
@@ -74,6 +75,7 @@ Usage:
 
   if (cmd === 'transform') {
     const tier = assertValidTier(getArg(args, '--tier') ?? 'balanced');
+    const adblockDns = assertValidDnsProvider(getArg(args, '--dns') ?? 'none');
     const dryRun = hasFlag(args, '--dry-run');
     const launcherId = getArg(args, '--launcher');
     const extraIds = (getArg(args, '--apps') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -89,6 +91,7 @@ Usage:
 
     const result = await runTransform(runner, {
       tier,
+      adblockDns,
       launcherEntry,
       extraApps,
       moderateOptInPackages: moderatePkgs,

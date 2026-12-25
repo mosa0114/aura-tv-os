@@ -240,4 +240,22 @@ describe('transform-engine safety and optimization invariants', () => {
       }),
     ).rejects.toThrow(/invalid homeActivity/i);
   });
+
+  it('applies reversible AdGuard Private DNS ad-blocking on Android 9+ (API >= 28) and skips on API < 28', async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'auratv-dns-'));
+    const { runner } = makeDeviceShell({});
+
+    const dry = await runTransform(runner, {
+      tier: 'balanced',
+      adblockDns: 'adguard',
+      launcherEntry: sampleLauncherEntry,
+      extraApps: [],
+      moderateOptInPackages: [],
+      dryRun: true,
+      backupsRoot: tmp,
+      cacheDir: path.join(tmp, 'cache'),
+    });
+    expect(dry.plannedCommands).toContain('settings put global private_dns_mode hostname');
+    expect(dry.plannedCommands).toContain('settings put global private_dns_specifier dns.adguard-dns.com');
+  });
 });

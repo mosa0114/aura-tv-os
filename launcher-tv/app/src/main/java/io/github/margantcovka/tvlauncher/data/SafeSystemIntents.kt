@@ -46,6 +46,12 @@ object SafeSystemIntents {
             resolveOrNull(pm, intentFor(kind))?.let { ResolvedShortcut(kind, it) }
         }
 
+    fun resolvePhoneShareIntent(pm: PackageManager): Intent? {
+        val pkg = "org.localsend.localsend_app"
+        val launch = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
+        return launch?.let { resolveOrNull(pm, it) }
+    }
+
     fun resolveEscapeHatchIntent(
         pm: PackageManager,
         stockPackages: List<String> = listOf(

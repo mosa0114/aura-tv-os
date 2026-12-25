@@ -100,10 +100,45 @@
           </label>
         </div>
 
+        <h3 class="subhead" data-i18n="dnsTitle">حجب الإعلانات على مستوى النظام (Private DNS — بدون استهلاك رام وقابل للاسترجاع)</h3>
+        <div class="tier-grid">
+          <label class="tier-option">
+            <input type="radio" name="adblockDns" value="none" checked />
+            <strong data-i18n="dnsNone">إبقاء DNS التلفاز الأصلي</strong>
+            <span data-i18n="dnsNoneDesc">بدون تعديل إعدادات DNS (مناسب إذا كنت تستخدم VPN).</span>
+          </label>
+          <label class="tier-option">
+            <input type="radio" name="adblockDns" value="adguard" />
+            <strong data-i18n="dnsAdguard">AdGuard DNS (موصى به — حجب الإعلانات)</strong>
+            <span data-i18n="dnsAdguardDesc">يحجب الإعلانات والتتبع داخل التطبيقات والمتصفح عبر dns.adguard-dns.com (Android 9+).</span>
+          </label>
+          <label class="tier-option">
+            <input type="radio" name="adblockDns" value="mullvad" />
+            <strong data-i18n="dnsMullvad">Mullvad AdBlock DNS (خصوصية عالية)</strong>
+            <span data-i18n="dnsMullvadDesc">خادم DNS مفتوح ومضاد للإعلانات والتتبع عبر adblock.dns.mullvad.net (Android 9+).</span>
+          </label>
+        </div>
+
         <details id="moderateExpander" class="expander">
           <summary data-i18n="moderateSummary">خيارات متقدمة: حزم Moderate (لا تُعطَّل تلقائياً — تتطلب موافقة يدوية)</summary>
           <div id="moderateList" class="moderate-list"></div>
         </details>
+      </section>
+
+      <!-- Step 5: Fast Phone Remote & Quick-Cast Bridge -->
+      <section class="card">
+        <div class="card-head">
+          <div class="step-title">
+            <span class="step-num">5</span>
+            <h2 data-i18n="phoneTitle">ربط الهاتف السريع بالتلفاز (ريموت باللمس + كيبورد + إرسال روابط بدون تطبيق)</h2>
+          </div>
+          <div class="row">
+            <button id="startRemoteBtn" class="btn primary" type="button" data-i18n="startRemoteBtn">تفعيل ربط الهاتف الآن</button>
+            <button id="stopRemoteBtn" class="btn ghost hidden" type="button" data-i18n="stopRemoteBtn">إيقاف الربط</button>
+          </div>
+        </div>
+        <p class="subtitle" data-i18n="phoneDesc">افتح الرابط من متصفح iPhone أو Android على نفس الواي فاي للتحكم بالتلفاز باللمس والكتابة السريعة وإرسال روابط YouTube بضغطة زر (محمي برمز PIN من 6 أرقام).</p>
+        <div id="phoneRemoteBox" class="probe-summary hidden"></div>
       </section>
 
       <!-- Step 4: Execute, Verify Reboot, Restore -->

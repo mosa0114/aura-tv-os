@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -62,9 +63,13 @@ import io.github.margantcovka.tvlauncher.data.TileSpec
 import kotlinx.coroutines.launch
 
 private val sectionStyle = TextStyle(color = Tokens.textSecondary, fontSize = Tokens.sectionLabelSize, fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold)
-private val dockShape = RoundedCornerShape(22.dp)
-private val dockSurface = Color(0x26FFFFFF)
-private val dockBorder = Color(0x3DFFFFFF)
+private val dockShape = RoundedCornerShape(24.dp)
+private val dockBrush = Brush.verticalGradient(
+    colors = listOf(Color(0x36FFFFFF), Color(0x1CFFFFFF), Color(0x14FFFFFF)),
+)
+private val dockBorder = Brush.verticalGradient(
+    colors = listOf(Color(0x52FFFFFF), Color(0x22FFFFFF)),
+)
 
 private class MoveState(val section: Section, val keys: SnapshotStateList<String>, val original: List<String>, val key: String)
 
@@ -222,9 +227,9 @@ fun HomeScreen(
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .background(dockSurface, dockShape)
+                                    .background(dockBrush, dockShape)
                                     .border(1.dp, dockBorder, dockShape)
-                                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                                    .padding(horizontal = 20.dp, vertical = 18.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
