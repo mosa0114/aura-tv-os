@@ -35,6 +35,13 @@ function makeProbe(overrides: Partial<DeviceProbeReport> = {}): DeviceProbeRepor
     matchedSafePackages: [],
     matchedModeratePackages: [],
     animationScales: { window: 1, transition: 1, animator: 1 },
+    mirroring: {
+      googleCastInstalled: true,
+      googleCastEnabled: true,
+      miracastPackage: null,
+      airPlayReceiverPackage: null,
+      recommendedEdition: 'medium',
+    },
     ...overrides,
   };
 }

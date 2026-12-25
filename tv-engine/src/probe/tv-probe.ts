@@ -4,6 +4,25 @@ import { loadProfilesForDevice, type DebloatEntry } from './profiles.js';
 export const GOOGLE_TV_LAUNCHER = 'com.google.android.apps.tv.launcherx';
 export const ANDROID_TV_LAUNCHER = 'com.google.android.tvlauncher';
 export const GOOGLE_TV_SETUPWRAITH = 'com.google.android.tungsten.setupwraith';
+export const GOOGLE_CAST_PACKAGE = 'com.google.android.apps.mediashell';
+
+export const AIRPLAY_RECEIVER_PACKAGES = [
+  'com.weenas.castbay',
+  'io.github.litecast',
+  'io.github.jqssun.airplay',
+];
+
+export const KNOWN_MIRACAST_PACKAGES = [
+  'com.hisilicon.miracast',
+  'com.amlogic.miracast',
+  'com.droidlogic.miracast',
+  'com.realtek.wfd',
+  'com.mediatek.wfd',
+  'com.tcl.wfd',
+  'com.xiaomi.mitv.wfd',
+  'com.sony.dtv.wfd',
+  'com.android.wifidisplay',
+];
 
 const KNOWN_STOCK_LAUNCHERS = [
   GOOGLE_TV_LAUNCHER,
@@ -51,6 +70,13 @@ export interface DeviceProbeReport {
   privateDns?: {
     mode: string;
     specifier: string;
+  };
+  mirroring: {
+    googleCastInstalled: boolean;
+    googleCastEnabled: boolean;
+    miracastPackage: string | null;
+    airPlayReceiverPackage: string | null;
+    recommendedEdition: 'standard' | 'medium' | 'lite';
   };
 }
 
@@ -205,11 +231,22 @@ export async function probeDevice(
   );
 
   const matchedSafePackages = entries.filter(
-    (e) => e.tier === 'safe' && enabledSet.has(e.packageName),
+    (e) => e.tier === 'safe' && enabledSet.has(e.packageName) && e.packageName !== GOOGLE_CAST_PACKAGE,
   );
   const matchedModeratePackages = entries.filter(
-    (e) => e.tier === 'moderate' && enabledSet.has(e.packageName),
+    (e) => e.tier === 'moderate' && enabledSet.has(e.packageName) && e.packageName !== GOOGLE_CAST_PACKAGE,
   );
+
+  const googleCastInstalled = allKnownPackages.has(GOOGLE_CAST_PACKAGE);
+  const googleCastEnabled = enabledSet.has(GOOGLE_CAST_PACKAGE);
+  const miracastPackage = KNOWN_MIRACAST_PACKAGES.find((p) => enabledSet.has(p)) ?? null;
+  const airPlayReceiverPackage = AIRPLAY_RECEIVER_PACKAGES.find((p) => enabledSet.has(p)) ?? null;
+  const recommendedEdition: 'standard' | 'medium' | 'lite' =
+    (mem.totalMb > 0 && mem.totalMb <= 1536) || (apiLevel > 0 && apiLevel < 23)
+      ? 'lite'
+      : mem.totalMb >= 2200 && (apiLevel === 0 || apiLevel >= 28)
+        ? 'standard'
+        : 'medium';
 
   return {
     deviceId,
@@ -248,5 +285,12 @@ export async function probeDevice(
             })(),
           }
         : undefined,
+    mirroring: {
+      googleCastInstalled,
+      googleCastEnabled,
+      miracastPackage,
+      airPlayReceiverPackage,
+      recommendedEdition,
+    },
   };
 }

@@ -96,7 +96,16 @@ describe('tv-studio local server security (127.0.0.1, Host, Origin, Session Toke
       });
       expect(okCatalog.status).toBe(200);
       const parsed = JSON.parse(okCatalog.body) as { entries: unknown[] };
-      expect(parsed.entries.length).toBeGreaterThanOrEqual(3);
+      expect(parsed.entries.length).toBeGreaterThanOrEqual(8);
+
+      const okEditions = await rawHttpRequest({
+        port: handle.port,
+        path: '/api/editions',
+        headers: { 'X-Aura-Token': srv.token },
+      });
+      expect(okEditions.status).toBe(200);
+      const parsedEditions = JSON.parse(okEditions.body) as { editions: Array<{ id: string }> };
+      expect(parsedEditions.editions.map((e) => e.id)).toEqual(['standard', 'medium', 'lite']);
 
       // 7. Index page emits strict Content-Security-Policy (C1) and app.js has zero innerHTML XSS sinks
       const indexRes = await new Promise<{ status: number; headers: http.IncomingHttpHeaders }>((resolve, reject) => {

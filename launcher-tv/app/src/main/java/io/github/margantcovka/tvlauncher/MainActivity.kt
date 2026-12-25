@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.lifecycleScope
 import io.github.margantcovka.tvlauncher.data.AppFolder
+import io.github.margantcovka.tvlauncher.data.AuraEdition
 import io.github.margantcovka.tvlauncher.data.AuraLanguage
 import io.github.margantcovka.tvlauncher.data.AuraTheme
 import io.github.margantcovka.tvlauncher.data.Catalog
@@ -69,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private var isHome by mutableStateOf(false)
     private var homePresses by mutableIntStateOf(0)
     private var theme by mutableStateOf(AuraTheme.MIDNIGHT_GLASS)
+    private var edition by mutableStateOf(AuraEdition.MEDIUM)
     private var language by mutableStateOf(AuraLanguage.SYSTEM)
     private var columns by mutableIntStateOf(5)
     private var hasPin by mutableStateOf(false)
@@ -77,6 +79,7 @@ class MainActivity : ComponentActivity() {
     private var pinError by mutableStateOf<String?>(null)
     private var ramSnapshot by mutableStateOf(RamSnapshot(0L, 0L))
     private var shortcuts by mutableStateOf<List<ResolvedShortcut>>(emptyList())
+    private var phoneMirrorIntent by mutableStateOf<Intent?>(null)
     private var phoneShareIntent by mutableStateOf<Intent?>(null)
 
     override fun attachBaseContext(newBase: Context) {
@@ -98,6 +101,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Debug.flags = intent?.getIntExtra("dbg", 0) ?: 0
         val initPrefs = LauncherPrefs(this)
+        intent?.getStringExtra("aura_edition")?.let { extra ->
+            initPrefs.setEdition(AuraEdition.fromId(extra))
+        }
+        edition = initPrefs.edition()
         columns = initPrefs.columns()
         spec = tileSpec(columns)
         repository = LauncherRepository(this, spec)
@@ -124,13 +131,22 @@ class MainActivity : ComponentActivity() {
                         screen == Screen.AMBIENT_CLOCK -> AmbientClockScreen(onWake = { screen = Screen.HOME })
                         screen == Screen.CONTROL_CENTER && current != null -> SettingsScreen(
                             catalog = current,
+                            edition = edition,
                             theme = theme,
                             language = language,
                             columns = columns,
                             hasPin = hasPin,
                             ram = ramSnapshot,
                             shortcuts = shortcuts,
+                            phoneMirrorIntent = phoneMirrorIntent,
                             phoneShareIntent = phoneShareIntent,
+                            onCycleEdition = {
+                                val nextEd = edition.next()
+                                repository.prefs.setEdition(nextEd)
+                                edition = nextEd
+                                columns = nextEd.defaultColumns
+                                recreate()
+                            },
                             onCycleTheme = {
                                 val next = theme.next()
                                 repository.prefs.setTheme(next)
@@ -167,6 +183,7 @@ class MainActivity : ComponentActivity() {
                             catalog = current,
                             spec = spec,
                             columns = columns,
+                            liteVisuals = edition.liteVisuals,
                             isHome = isHome,
                             homePresses = homePresses,
                             backgroundColor = Color(theme.bgHex),
@@ -292,22 +309,34 @@ class MainActivity : ComponentActivity() {
         ramSnapshot = readRam()
         loadJob?.cancel()
         loadJob = lifecycleScope.launch {
-            val (fresh, resolvedShortcuts, resolvedPhone) = withContext(Dispatchers.Default) {
+            val loaded = withContext(Dispatchers.Default) {
                 Triple(
                     repository.load(),
                     SafeSystemIntents.availableShortcuts(packageManager),
-                    SafeSystemIntents.resolvePhoneShareIntent(packageManager),
+                    SafeSystemIntents.resolvePhoneMirrorIntent(packageManager) to
+                        SafeSystemIntents.resolvePhoneShareIntent(packageManager),
                 )
             }
-            shortcuts = resolvedShortcuts
-            phoneShareIntent = resolvedPhone
-            if (!fresh.sameAs(catalog)) catalog = fresh
+            shortcuts = loaded.second
+            phoneMirrorIntent = loaded.third.first
+            phoneShareIntent = loaded.third.second
+            if (!loaded.first.sameAs(catalog)) catalog = loaded.first
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        intent.getStringExtra("aura_edition")?.let { extra ->
+            val nextEd = AuraEdition.fromId(extra)
+            if (nextEd != edition) {
+                repository.prefs.setEdition(nextEd)
+                edition = nextEd
+                columns = nextEd.defaultColumns
+                recreate()
+                return
+            }
+        }
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             isHome = true
             pinPromptMode = null
@@ -321,11 +350,15 @@ class MainActivity : ComponentActivity() {
         ramSnapshot = readRam()
         screen = Screen.CONTROL_CENTER
         lifecycleScope.launch {
-            val (s, p) = withContext(Dispatchers.Default) {
-                SafeSystemIntents.availableShortcuts(packageManager) to
-                    SafeSystemIntents.resolvePhoneShareIntent(packageManager)
+            val (s, m, p) = withContext(Dispatchers.Default) {
+                Triple(
+                    SafeSystemIntents.availableShortcuts(packageManager),
+                    SafeSystemIntents.resolvePhoneMirrorIntent(packageManager),
+                    SafeSystemIntents.resolvePhoneShareIntent(packageManager),
+                )
             }
             shortcuts = s
+            phoneMirrorIntent = m
             phoneShareIntent = p
         }
     }

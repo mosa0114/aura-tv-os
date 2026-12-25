@@ -95,6 +95,36 @@
       "certSha256": "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6",
       "notesAr": "نسخة 64-bit من LocalSend للتلفازات الحديثة (arm64-v8a) لمشاركة الملفات من الهاتف بسرعة فائقة.",
       "notesEn": "64-bit arm64-v8a build of LocalSend for modern Android TV boxes and TVs."
+    },
+    {
+      "id": "castbay",
+      "name": "CastBay (iPhone AirPlay + Android DLNA Receiver)",
+      "kind": "app",
+      "packageName": "com.weenas.castbay",
+      "version": "1.15.1",
+      "license": "GPL-3.0",
+      "openSource": true,
+      "defaultSelected": false,
+      "url": "https://github.com/weenas/castbay/releases/download/v1.15.1/CastBay-1.15.1.apk",
+      "sha256": "7c1c4e0d6fe29af74d21e51ca35d57ef041a97cb5625eb952a4dfe791c299b29",
+      "certSha256": "a33fd34b57c7320068ccbcc2a5ee0c58e6112288048a80e609c98bc68a753d8d",
+      "notesAr": "مستقبل عكس شاشة مفتوح المصدر بدون إعلانات (8.3MB): يعرض شاشة iPhone/iPad كاملة بالصوت عبر AirPlay + بث DLNA من Android (Android 6.0+، معمارية 32 و64 بت).",
+      "notesEn": "Ad-free open-source AirPlay + DLNA receiver (8.3MB, universal 32/64-bit, Android 6.0+): full iPhone/iPad screen mirroring with audio plus Android DLNA casting."
+    },
+    {
+      "id": "litecast",
+      "name": "LiteCast (Ultra-Light AirPlay + DLNA — Android 5.0+)",
+      "kind": "app",
+      "packageName": "io.github.litecast",
+      "version": "0.3.7",
+      "license": "GPL-3.0",
+      "openSource": true,
+      "defaultSelected": false,
+      "url": "https://github.com/Jaqennn/LiteCast/releases/download/v0.3.7/LiteCast.apk",
+      "sha256": "0c499fbf2b1e4194b4921d680c6f7932f29cd6f10358895fe0643799abc81b84",
+      "certSha256": "334e8ebcd06328e3c4476626e96c5265319b25d1b2a8bc64ea6f0d03bca5d98c",
+      "notesAr": "مستقبل AirPlay + DLNA فائق الخفة بدون إعلانات أو حسابات (8.5MB): يعمل حتى على التلفازات القديمة Android 5.0+ بذاكرة 1GB ويدعم عكس شاشة iPhone كاملة وبث Android.",
+      "notesEn": "Ultra-lightweight ad-free AirPlay + DLNA receiver (8.5MB, universal 32/64-bit) supporting legacy Android 5.0+ TVs with 1GB RAM."
     }
   ]
 }

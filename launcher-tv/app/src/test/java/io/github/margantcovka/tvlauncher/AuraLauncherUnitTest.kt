@@ -1,6 +1,7 @@
 package io.github.margantcovka.tvlauncher
 
 import io.github.margantcovka.tvlauncher.data.AppFolder
+import io.github.margantcovka.tvlauncher.data.AuraEdition
 import io.github.margantcovka.tvlauncher.data.AuraLanguage
 import io.github.margantcovka.tvlauncher.data.AuraTheme
 import io.github.margantcovka.tvlauncher.data.GridColumns
@@ -52,5 +53,16 @@ class AuraLauncherUnitTest {
     fun appFolderParsesSafely() {
         assertEquals(AppFolder.STREAMING, AppFolder.fromId("streaming"))
         assertEquals(AppFolder.ALL, AppFolder.fromId("unknown"))
+    }
+
+    @Test
+    fun auraEditionDefinesThreeTiersAndLiteVisuals() {
+        assertEquals(3, AuraEdition.entries.size)
+        assertEquals(5, AuraEdition.STANDARD.defaultColumns)
+        assertFalse(AuraEdition.STANDARD.liteVisuals)
+        assertEquals(5, AuraEdition.MEDIUM.defaultColumns)
+        assertEquals(4, AuraEdition.LITE.defaultColumns)
+        assertTrue(AuraEdition.LITE.liteVisuals)
+        assertEquals(AuraEdition.MEDIUM, AuraEdition.fromId("unknown"))
     }
 }

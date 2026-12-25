@@ -46,6 +46,22 @@ object SafeSystemIntents {
             resolveOrNull(pm, intentFor(kind))?.let { ResolvedShortcut(kind, it) }
         }
 
+    val MIRROR_RECEIVER_PACKAGES = listOf(
+        "com.weenas.castbay",
+        "io.github.litecast",
+        "io.github.jqssun.airplay",
+    )
+
+    fun resolvePhoneMirrorIntent(pm: PackageManager): Intent? {
+        for (pkg in MIRROR_RECEIVER_PACKAGES) {
+            val launch = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
+            if (launch != null && resolveOrNull(pm, launch) != null) {
+                return launch
+            }
+        }
+        return resolveOrNull(pm, Intent(Settings.ACTION_CAST_SETTINGS))
+    }
+
     fun resolvePhoneShareIntent(pm: PackageManager): Intent? {
         val pkg = "org.localsend.localsend_app"
         val launch = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)

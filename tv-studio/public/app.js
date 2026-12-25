@@ -6,116 +6,145 @@ if (SESSION_TOKEN) {
 }
 
 let lang = 'ar';
+let editionsList = [];
 let catalogEntries = [];
-let lastProbe = null;
-let lastLauncherPkg = null;
-let selectedLauncherId = null;
+let selectedEditionId = 'medium';
+let recommendedEditionId = null;
+let selectedLauncherOverride = null;
 const selectedExtraAppIds = new Set();
 const selectedModeratePkgs = new Set();
+let lastProbe = null;
+let lastLauncherPkg = null;
 let logPollTimer = null;
 
 const I18N = {
   ar: {
-    subtitle: 'محوّل ومسرّع تلفازات Android TV / Google TV بستايل Apple TV — آمن وقابل للاسترجاع',
+    subtitle: 'تحويل وتسريع تلفازات Android TV / Google TV بستايل Apple TV — 3 نسخ موحّدة + عرض كامل لشاشة iPhone و Android بضغطة زر',
     statusReady: 'جاهز للفحص',
     statusBusy: 'جارٍ التنفيذ...',
     statusOk: 'تم بنجاح',
     statusError: 'تنبيه / خطأ',
     localOnly: '127.0.0.1 فقط · جلسة محمية',
-    connectTitle: 'الاتصال والفحص (قراءة فقط)',
+    connectTitle: 'الاتصال وفحص التلفاز (قراءة فقط)',
+    connectSub: 'يفحص الرام والنظام وجاهزية عكس الشاشة ويقترح لك النسخة الأنسب تلقائياً بدون أي تعديل.',
     scanBtn: 'بحث تلقائي على الشبكة',
     probeBtn: 'فحص التلفاز الآن',
-    tvGuideSummary: 'كيف أفعّل تصحيح الشبكة / ADB على التلفاز؟ (خطوات سريعة)',
+    tvGuideSummary: 'كيف أفعّل تصحيح الشبكة / ADB على التلفاز؟ (3 خطوات سريعة)',
     guide1: 'على التلفاز افتح: الإعدادات ← النظام ← حول (About) ← اضغط OK سبع مرات على رقم الإصدار (Build) حتى يظهر "أصبحت الآن مطوّراً".',
     guide2: 'ارجع إلى الإعدادات ← خيارات المطور ← فعّل "تصحيح USB" و "تصحيح الشبكة / Wireless Debugging".',
-    guide3: 'تأكد أن التلفاز والحاسوب على نفس شبكة Wi-Fi، ثم اضغط "بحث تلقائي" أو أدخل عنوان IP التلفاز واضغط "فحص التلفاز" ووافق على نافذة السماح على شاشة التلفاز.',
+    guide3: 'تأكد أن التلفاز والحاسوب على نفس شبكة Wi-Fi، ثم اضغط "بحث تلقائي" أو أدخل عنوان IP التلفاز واضغط "فحص التلفاز" ووافق على نافذة السماح.',
     pairSummary: 'إقران لاسلكي لأجهزة Android 11+ (Wireless Debugging Pairing)',
     pairBtn: 'إقران واتصال',
-    catalogTitle: 'الواجهة والتطبيقات (مثبّتة بـ SHA-256 وبصمة الشهادة)',
-    extraAppsTitle: 'تطبيقات مفتوحة اختيارية (غير مؤشرة افتراضياً)',
-    tierTitle: 'مستوى التنظيف والتسريع الآمن',
-    tierLight: 'خفيف (Light)',
-    tierLightDesc: 'بدون تعطيل اللانشر الأصلي، 0 حزم معطّلة، أنيميشن 0.5x + تنظيف الكاش 999G.',
-    tierBalanced: 'متوازن — موصى به (Balanced)',
-    tierBalancedDesc: 'تعطيل اللانشر الأصلي + setupwraith مع تحقق keyevent 3 + حزم safe فقط + AOT.',
-    tierMax: 'أقصى سرعة (Max Speed)',
-    tierMaxDesc: 'المتوازن + تعطيل التوصيات + نوافذ 0.0x مع إبقاء حركة التركيز 0.5x ناعمة.',
-    dnsTitle: 'حجب الإعلانات على مستوى النظام (Private DNS — بدون استهلاك رام وقابل للاسترجاع)',
-    dnsNone: 'إبقاء DNS التلفاز الأصلي',
-    dnsNoneDesc: 'بدون تعديل إعدادات DNS (مناسب إذا كنت تستخدم VPN).',
-    dnsAdguard: 'AdGuard DNS (موصى به — حجب الإعلانات)',
-    dnsAdguardDesc: 'يحجب الإعلانات والتتبع داخل التطبيقات والمتصفح عبر dns.adguard-dns.com (Android 9+).',
-    dnsMullvad: 'Mullvad AdBlock DNS (خصوصية عالية)',
-    dnsMullvadDesc: 'خادم DNS مفتوح ومضاد للإعلانات والتتبع عبر adblock.dns.mullvad.net (Android 9+).',
-    phoneTitle: 'ربط الهاتف السريع بالتلفاز (QR فوري + Protocol v2 بدون ADB + ريموت باللمس)',
-    phoneDesc: 'امسح رمز QR بكاميرا iPhone أو Android على نفس الواي فاي للتحكم باللمس والكتابة وإرسال روابط YouTube (مع خيار الإقران ببروتوكول Google TV v2 الذي يعمل حتى بعد إطفاء خيارات المطور).',
-    startRemoteBtn: 'تفعيل ربط الهاتف (ADB)',
-    startRemoteV2Btn: 'ربط بدون ADB (Protocol v2)',
-    stopRemoteBtn: 'إيقاف الربط',
-    v2PairSummary: 'إقران لمرة واحدة ببروتوكول Google TV v2 (يعمل بدون ADB للأبد)',
-    v2PairStartBtn: 'إظهار كود الإقران على التلفاز',
-    v2PairConfirmBtn: 'تأكيد الإقران',
-    moderateSummary: 'خيارات متقدمة: حزم Moderate (لا تُعطَّل تلقائياً — تتطلب موافقة يدوية)',
-    actionsTitle: 'التنفيذ والتحقق والاسترجاع',
+    editionsTitle: 'اختر نسختك (3 نسخ موحّدة فقط — مُعتنى بالتصميم والسرعة)',
+    editionsSub: 'كل نسخة تدمج الواجهة والتنظيف وحجب الإعلانات ومستقبل عرض شاشة الهاتف (iPhone و Android) تلقائياً حسب معمارية تلفازك.',
+    pinnedTag: 'كل المصادر مثبّتة بـ SHA-256 + شهادة التوقيع',
+    advancedSummary: 'تخصيص متقدم (اختياري للمحترفين: SmartTube / لانشر بديل / DNS / حزم Moderate)',
+    optAppsTitle: 'تطبيقات إضافية اختيارية (مثبّتة ببصمة SHA-256 — غير مؤشرة افتراضياً)',
+    launcherOverrideTitle: 'استبدال اللانشر (افتراضياً لانشر Apple TV مفتوح المصدر)',
+    dnsOverrideTitle: 'تخصيص DNS لحجب الإعلانات (اختياري — افتراضي حسب النسخة المختارة)',
+    dnsAuto: 'تلقائي حسب النسخة',
+    dnsAutoDesc: 'AdGuard DNS في القياسية والمتوسطة، وإبقاء الافتراضي في الأقل فئة.',
+    dnsAdguard: 'AdGuard DNS',
+    dnsAdguardDesc: 'حجب إعلانات شامل عبر dns.adguard-dns.com (مع تراجع تلقائي إن حُجب المنفذ 853).',
+    dnsMullvad: 'Mullvad AdBlock DNS',
+    dnsMullvadDesc: 'خادم خصوصية مفتوح عبر adblock.dns.mullvad.net (Android 9+).',
+    dnsNone: 'بدون تعديل DNS',
+    dnsNoneDesc: 'مناسب إذا كنت تستخدم VPN على التلفاز.',
+    moderateSummary: 'حزم Moderate (لا تُعطَّل تلقائياً — تتطلب موافقة يدوية)',
+    actionsTitle: 'التنصيب والتحويل بضغطة زر + الاسترجاع الآمن',
+    actionsSub: 'يأخذ نسخة أصلية غير قابلة للكتابة قبل أي تعديل ويتحقق من زر Home تلقائياً مع تراجع فوري عند أي خطأ.',
     clearLogBtn: 'مسح السجل',
+    transformBtn: 'تنصيب وتحويل التلفاز بضغطة زر',
     dryRunBtn: 'معاينة الأوامر (Dry-Run)',
-    transformBtn: 'تحويل وتسريع التلفاز الآن',
     verifyRebootBtn: 'فحص بعد إعادة التشغيل',
     restoreBtn: 'استرجاع التلفاز للوضع الأصلي',
+    mirrorHubTitle: 'عرض شاشة الهاتف بالكامل على التلفاز (iPhone و Android) + ريموت QR',
+    mirrorHubSub: 'تغطية شاملة لكل الحالات: iPhone عبر AirPlay (بدون تطبيق على الهاتف) + Android عبر Google Cast / Miracast / DLNA + ريموت لمس فوري.',
+    launchMirrorBtn: 'افتح مستقبل عكس الشاشة على التلفاز',
+    fixCastBtn: 'تفعيل Google Cast للأندرويد',
+    iosMirrorTitle: 'عكس الشاشة الكامل بالصوت (AirPlay)',
+    iosStep1: 'يُثبّت تلقائياً مع النسخة: CastBay (لـ Android 6+) أو LiteCast (للأقل فئة / Android 5+) مع تفعيل البث التلقائي في الخلفية.',
+    iosStep2: 'تأكد أن الآيفون والتلفاز على نفس شبكة Wi-Fi، ثم اسحب مركز التحكم (Control Center) في الآيفون.',
+    iosStep3: 'اضغط انعكاس الشاشة (Screen Mirroring) واختر اسم تلفازك — ستظهر شاشة الآيفون كاملة مع الصوت فوراً بدون أي تطبيق إضافي.',
+    andMirrorTitle: 'عكس الشاشة الكامل بالصوت (Cast / Miracast / DLNA)',
+    andStep1: 'تلفازات Android TV / Google TV: نحمي ونفعّل Chromecast built-in تلقائياً — اسحب شريط الإشعارات في هاتفك واضغط بث الشاشة (Cast / Smart View / Google Home).',
+    andStep2: 'تلفازات AOSP بـ Miracast: اضغط زر افتح مستقبل عكس الشاشة أو افتحه مباشرة من مركز التحكم داخل اللانشر.',
+    andStep3: 'بث الفيديو والملفات على أي تلفاز: زر البث (DLNA) يعمل فوراً عبر CastBay/LiteCast، ومع النسخة القياسية يتوفر LocalSend لنقل أي ملف بضغطة زر.',
+    phoneTitle: 'ريموت الهاتف باللمس والكيبورد وإرسال روابط YouTube (QR فوري)',
+    phoneDesc: 'امسح رمز QR بكاميرا هاتفك للتحكم بستايل Apple TV Siri Remote — مع خيار Protocol v2 الذي يعمل حتى بعد إطفاء ADB للأبد.',
+    startRemoteBtn: 'تشغيل ريموت QR (ADB)',
+    startRemoteV2Btn: 'ريموت بدون ADB (Protocol v2)',
+    stopRemoteBtn: 'إيقاف الريموت',
+    v2PairSummary: 'إقران لمرة واحدة ببروتوكول Google TV v2 (يعمل بدون خيارات المطور للأبد)',
+    v2PairStartBtn: 'إظهار كود الإقران على التلفاز',
+    v2PairConfirmBtn: 'تأكيد الإقران',
     modalTitle: 'تم التحويل بنجاح — خطوة أمان مهمة',
-    modalBody: 'بعد التأكد من عمل الواجهة الجديدة (وفحصها بعد إعادة تشغيل التلفاز)، يرجى الدخول إلى إعدادات التلفاز ← خيارات المطور وإيقاف تصحيح الشبكة / USB Debugging لحماية التلفاز على شبكتك المنزلية.',
+    modalBody: 'بعد التأكد من عمل الواجهة الجديدة ومستقبل عكس الشاشة (وفحصهما بعد إعادة تشغيل التلفاز)، يرجى الدخول إلى إعدادات التلفاز ← خيارات المطور وإيقاف تصحيح الشبكة / USB Debugging لحماية التلفاز على شبكتك المنزلية.',
     modalOk: 'فهمت، إغلاق',
     toggleLabel: 'English',
   },
   en: {
-    subtitle: 'Safe, reversible Apple TV-style optimizer & launcher studio for Android TV / Google TV',
+    subtitle: 'Safe Apple TV-style optimizer for Android TV / Google TV — 3 Unified Editions + Full iPhone & Android Screen Mirroring in 1 Click',
     statusReady: 'Ready to Probe',
     statusBusy: 'Working...',
     statusOk: 'Completed',
     statusError: 'Attention / Error',
     localOnly: '127.0.0.1 only · Token Protected',
     connectTitle: 'Connect & Read-Only Probe',
+    connectSub: 'Reads RAM, Android version, and mirroring readiness to auto-recommend the ideal edition without modifying anything.',
     scanBtn: 'Auto-Discover on LAN',
-    probeBtn: 'Probe TV (Read-Only)',
+    probeBtn: 'Probe TV Now',
     tvGuideSummary: 'How to enable ADB / Wireless Debugging on your TV (3 quick steps)',
     guide1: 'On your TV open Settings -> System -> About -> press OK 7 times on Build until Developer Mode is enabled.',
     guide2: 'Go back to Settings -> Developer Options -> enable USB Debugging and/or Wireless Debugging.',
-    guide3: 'Ensure TV and PC share the same Wi-Fi, click Auto-Discover or enter TV IP, press Probe TV, and accept the Allow prompt on your TV.',
+    guide3: 'Ensure TV and PC share the same Wi-Fi, click Auto-Discover or enter TV IP, press Probe TV, and accept the Allow prompt.',
     pairSummary: 'Android 11+ Wireless Debugging Pairing',
     pairBtn: 'Pair & Connect',
-    catalogTitle: 'Pinned Launcher & Apps (SHA-256 + Cert Verified)',
-    extraAppsTitle: 'Optional Open-Source Apps (Unchecked by Default)',
-    tierTitle: 'Safe Optimization Tier',
-    tierLight: 'Light',
-    tierLightDesc: 'Stock launcher untouched, 0 packages disabled, 0.5x scales + trim-caches 999G.',
-    tierBalanced: 'Balanced (Recommended)',
-    tierBalancedDesc: 'Safe brand debloat + stock launcher & setupwraith disable with keyevent 3 check + AOT.',
-    tierMax: 'Max Speed',
-    tierMaxDesc: 'Balanced + recommendations disabled + 0.0x window/transition while keeping 0.5x focus animations.',
-    dnsTitle: 'System-Wide Ad-Blocking (Reversible Private DNS — Zero RAM)',
+    editionsTitle: 'Choose Your Edition (3 Unified Tiers Only — Curated Design & Speed)',
+    editionsSub: 'Each edition bundles the launcher profile, debloat, ad-blocking, and iPhone/Android mirroring receiver automatically for your TV.',
+    pinnedTag: 'All sources pinned by SHA-256 + Cert Fingerprint',
+    advancedSummary: 'Advanced Customization (Optional: SmartTube / Alternate Launcher / DNS / Moderate Packages)',
+    optAppsTitle: 'Optional Extra Apps (SHA-256 Pinned — Unchecked by Default)',
+    launcherOverrideTitle: 'Override Launcher (Defaults to Open-Source Apple TV Launcher)',
+    dnsOverrideTitle: 'Custom Ad-Block Private DNS (Defaults to Edition Preset)',
+    dnsAuto: 'Auto by Edition',
+    dnsAutoDesc: 'AdGuard DNS on Standard & Medium, stock DNS on Lite.',
+    dnsAdguard: 'AdGuard DNS',
+    dnsAdguardDesc: 'System-wide ad-blocking via dns.adguard-dns.com (auto-reverts if port 853 is blocked).',
+    dnsMullvad: 'Mullvad AdBlock DNS',
+    dnsMullvadDesc: 'Open privacy DNS via adblock.dns.mullvad.net (Android 9+).',
     dnsNone: 'Keep TV Default DNS',
-    dnsNoneDesc: 'Leave DNS untouched (recommended if you run a VPN).',
-    dnsAdguard: 'AdGuard DNS (Recommended Ad-Block)',
-    dnsAdguardDesc: 'Blocks in-app ads and trackers via dns.adguard-dns.com (Android 9+).',
-    dnsMullvad: 'Mullvad AdBlock DNS (Privacy-First)',
-    dnsMullvadDesc: 'Open ad-blocking DNS-over-TLS via adblock.dns.mullvad.net (Android 9+).',
-    phoneTitle: 'Instant Phone-to-TV Hub (QR + Zero-ADB Protocol v2 + Touchpad Remote)',
-    phoneDesc: 'Scan the QR code with iPhone/Android on your Wi-Fi for instant touchpad remote & YouTube casting — with optional Google TV Protocol v2 that works even after ADB is disabled.',
-    startRemoteBtn: 'Start Phone Remote (ADB)',
-    startRemoteV2Btn: 'Start Zero-ADB (Protocol v2)',
-    stopRemoteBtn: 'Stop Remote',
-    v2PairSummary: 'One-Time Google TV Remote v2 Pairing (Works with ADB OFF)',
-    v2PairStartBtn: 'Show Pairing Code on TV',
-    v2PairConfirmBtn: 'Confirm Pairing',
-    moderateSummary: 'Advanced: Moderate Packages (Never Auto-Disabled — Explicit Opt-In)',
-    actionsTitle: 'Execute, Verify Reboot & Restore',
+    dnsNoneDesc: 'Best if you use a VPN on your TV.',
+    moderateSummary: 'Moderate Packages (Never Auto-Disabled — Explicit Opt-In)',
+    actionsTitle: '1-Click Install, Transform & Safe Restore',
+    actionsSub: 'Saves an immutable baseline before any change and verifies HOME automatically with instant rollback on error.',
     clearLogBtn: 'Clear Log',
+    transformBtn: 'Install & Transform TV in 1 Click',
     dryRunBtn: 'Preview Commands (Dry-Run)',
-    transformBtn: 'Transform & Optimize TV Now',
     verifyRebootBtn: 'Verify After Reboot',
     restoreBtn: 'Restore Original TV Baseline',
+    mirrorHubTitle: 'Full Phone Screen Mirroring (iPhone & Android) + QR Touch Remote',
+    mirrorHubSub: 'Every case covered: iPhone AirPlay (zero phone app) + Android Google Cast / Miracast / DLNA + instant touchpad remote.',
+    launchMirrorBtn: 'Open Mirroring Receiver on TV',
+    fixCastBtn: 'Enable Android Google Cast',
+    iosMirrorTitle: 'Full Screen + Audio Mirroring (AirPlay)',
+    iosStep1: 'Installed automatically: CastBay (Android 6+) or LiteCast (Lite / Android 5+) with auto-popup overlay enabled.',
+    iosStep2: 'Connect iPhone and TV to the same Wi-Fi, then swipe down Control Center on iPhone.',
+    iosStep3: 'Tap Screen Mirroring and select your TV — full iPhone display and audio stream instantly with zero iPhone app.',
+    andMirrorTitle: 'Full Screen + Audio Mirroring (Cast / Miracast / DLNA)',
+    andStep1: 'Android TV / Google TV: Chromecast built-in is protected and auto-enabled — swipe Quick Settings and tap Cast / Smart View / Google Home.',
+    andStep2: 'AOSP TVs with Miracast: click Open Mirroring Receiver or launch it directly from the Launcher Control Center.',
+    andStep3: 'Video & File Casting on any TV: DLNA works out of the box via CastBay/LiteCast, and Standard edition includes LocalSend.',
+    phoneTitle: 'Instant Touchpad Remote, Keyboard & YouTube Cast (QR)',
+    phoneDesc: 'Scan the QR code for an Apple TV Siri Remote experience — with Zero-ADB Protocol v2 support.',
+    startRemoteBtn: 'Start QR Remote (ADB)',
+    startRemoteV2Btn: 'Zero-ADB Remote (Protocol v2)',
+    stopRemoteBtn: 'Stop Remote',
+    v2PairSummary: 'One-Time Google TV v2 Pairing (Works with ADB OFF)',
+    v2PairStartBtn: 'Show Pairing Code on TV',
+    v2PairConfirmBtn: 'Confirm Pairing',
     modalTitle: 'Transformation Complete — Security Reminder',
-    modalBody: 'After verifying your new launcher (including after a TV reboot), go to TV Settings -> Developer Options and turn OFF Network/USB Debugging.',
+    modalBody: 'After verifying your new launcher and screen mirroring (including after a TV reboot), go to TV Settings -> Developer Options and turn OFF Network/USB Debugging.',
     modalOk: 'Understood, Close',
     toggleLabel: 'العربية',
   },
@@ -182,7 +211,7 @@ function stopLogPolling() {
 }
 
 function setBusy(busy) {
-  for (const id of ['scanBtn', 'pairBtn', 'probeBtn', 'dryRunBtn', 'transformBtn', 'verifyRebootBtn', 'restoreBtn']) {
+  for (const id of ['scanBtn', 'pairBtn', 'probeBtn', 'dryRunBtn', 'transformBtn', 'verifyRebootBtn', 'restoreBtn', 'launchMirrorBtn', 'fixCastBtn']) {
     const el = document.getElementById(id);
     if (el) el.disabled = busy;
   }
@@ -203,29 +232,109 @@ function applyI18n() {
     if (dict[k]) el.textContent = dict[k];
   }
   document.getElementById('langToggle').textContent = dict.toggleLabel;
-  renderCatalog();
+  renderEditions();
+  renderAdvancedCatalog();
   if (lastProbe) renderProbe(lastProbe);
 }
 
-function renderCatalog() {
+function renderEditions() {
+  const grid = document.getElementById('editionsGrid');
+  grid.replaceChildren();
+
+  for (const ed of editionsList) {
+    const card = document.createElement('label');
+    card.className = `edition-card${selectedEditionId === ed.id ? ' selected' : ''}`;
+    card.setAttribute('data-edition', ed.id);
+
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'edition';
+    radio.value = ed.id;
+    radio.checked = selectedEditionId === ed.id;
+    radio.addEventListener('change', () => {
+      if (radio.checked) {
+        selectedEditionId = ed.id;
+        renderEditions();
+      }
+    });
+
+    const top = document.createElement('div');
+    top.className = 'edition-top';
+    const badge = document.createElement('span');
+    badge.className = `edition-badge ${ed.id}`;
+    badge.textContent = lang === 'ar' ? ed.badgeAr : ed.badgeEn;
+    top.append(badge);
+
+    if (recommendedEditionId === ed.id) {
+      const rec = document.createElement('span');
+      rec.className = 'auto-rec-badge';
+      rec.textContent = lang === 'ar' ? '✓ الأنسب لتلفازك' : '✓ Best for your TV';
+      top.append(rec);
+    }
+
+    const title = document.createElement('h3');
+    title.className = 'edition-title';
+    title.textContent = lang === 'ar' ? ed.titleAr : ed.titleEn;
+
+    const ram = document.createElement('div');
+    ram.className = 'edition-ram';
+    ram.textContent = lang === 'ar' ? ed.ramTargetAr : ed.ramTargetEn;
+
+    const sub = document.createElement('p');
+    sub.className = 'edition-sub';
+    sub.textContent = lang === 'ar' ? ed.subtitleAr : ed.subtitleEn;
+
+    const list = document.createElement('ul');
+    list.className = 'edition-list';
+    const highlights = lang === 'ar' ? ed.highlightsAr : ed.highlightsEn;
+    for (const h of highlights) {
+      const li = document.createElement('li');
+      const chk = document.createElement('span');
+      chk.className = 'edition-check';
+      chk.textContent = '✓';
+      const txt = document.createElement('span');
+      txt.textContent = h;
+      li.append(chk, txt);
+      list.append(li);
+    }
+
+    const footer = document.createElement('div');
+    footer.className = 'edition-select-indicator';
+    const leftTxt = document.createElement('span');
+    leftTxt.textContent = selectedEditionId === ed.id
+      ? (lang === 'ar' ? '● النسخة المحددة للتنصيب' : '● Selected for 1-Click Install')
+      : (lang === 'ar' ? '○ اضغط لاختيار هذه النسخة' : '○ Click to select');
+    const colTxt = document.createElement('span');
+    colTxt.textContent = lang === 'ar' ? `شبكة ${ed.gridColumns} أعمدة` : `${ed.gridColumns}-Col Grid`;
+    footer.append(leftTxt, colTxt);
+
+    card.append(radio, top, title, ram, sub, list, footer);
+    grid.append(card);
+  }
+}
+
+function renderAdvancedCatalog() {
   const launchersEl = document.getElementById('launchersList');
-  const appsEl = document.getElementById('appsList');
+  const appsEl = document.getElementById('extraAppsList');
   launchersEl.replaceChildren();
   appsEl.replaceChildren();
 
   for (const e of catalogEntries) {
+    // Mirroring receivers (castbay/litecast) are automatically managed by the 3 editions
+    if (e.id === 'castbay' || e.id === 'litecast') continue;
+
     const label = document.createElement('label');
     label.className = 'catalog-item';
     const input = document.createElement('input');
     input.type = e.kind === 'launcher' ? 'radio' : 'checkbox';
-    input.name = e.kind === 'launcher' ? 'launcher' : 'extraApp';
+    input.name = e.kind === 'launcher' ? 'launcherOverride' : 'extraApp';
     input.value = e.id;
 
     if (e.kind === 'launcher') {
-      input.checked = selectedLauncherId ? selectedLauncherId === e.id : Boolean(e.defaultSelected);
-      if (input.checked) selectedLauncherId = e.id;
+      input.checked = selectedLauncherOverride ? selectedLauncherOverride === e.id : Boolean(e.defaultSelected);
+      if (input.checked && !selectedLauncherOverride) selectedLauncherOverride = e.id;
       input.addEventListener('change', () => {
-        if (input.checked) selectedLauncherId = e.id;
+        if (input.checked) selectedLauncherOverride = e.id;
       });
     } else {
       input.checked = selectedExtraAppIds.has(e.id);
@@ -246,7 +355,7 @@ function renderCatalog() {
     lic.textContent = e.openSource ? `Open Source · ${e.license}` : e.license;
     const pin = document.createElement('span');
     pin.className = 'badge verified';
-    pin.textContent = 'SHA-256 + Cert Pinned';
+    pin.textContent = 'SHA-256 + Cert';
     badges.append(lic, pin);
 
     const note = document.createElement('div');
@@ -279,12 +388,49 @@ function renderProbe(report) {
     makeProbeKv('Android / ABI', `Android ${report.androidRelease} (API ${report.apiLevel}) · ${report.abi}`),
     makeProbeKv('RAM', `${report.ramAvailableMb} MB / ${report.ramTotalMb} MB`),
     makeProbeKv(lang === 'ar' ? 'اللانشر الأصلي' : 'Stock Launcher', report.stockLauncher || 'None', true),
-    makeProbeKv(
-      'setupwraith',
-      report.hasSetupWraith ? (report.setupWraithEnabled ? 'Detected (Enabled)' : 'Disabled') : 'Not Present',
-    ),
     makeProbeKv(lang === 'ar' ? 'حزم Safe مطابقة' : 'Matched Safe Bloat', String(report.matchedSafePackages.length)),
   );
+
+  // Mirroring Readiness Strip
+  const strip = document.getElementById('mirrorStatusStrip');
+  if (report.mirroring) {
+    strip.classList.remove('hidden');
+    const makePill = (text, ok) => {
+      const p = document.createElement('span');
+      p.className = `mirror-pill ${ok ? 'ok' : 'warn'}`;
+      p.textContent = text;
+      return p;
+    };
+    const iosReady = Boolean(report.mirroring.airPlayReceiverPackage);
+    const castReady = report.mirroring.googleCastEnabled;
+    const miraReady = Boolean(report.mirroring.miracastPackage);
+    strip.replaceChildren(
+      makePill(
+        iosReady
+          ? (lang === 'ar' ? `iPhone AirPlay: جاهز (${report.mirroring.airPlayReceiverPackage})` : `iPhone AirPlay: Ready (${report.mirroring.airPlayReceiverPackage})`)
+          : (lang === 'ar' ? 'iPhone AirPlay: سيُثبّت تلقائياً عند التنصيب' : 'iPhone AirPlay: Will auto-install on 1-Click'),
+        iosReady,
+      ),
+      makePill(
+        castReady
+          ? (lang === 'ar' ? 'Android Google Cast: مفعّل وجاهز' : 'Android Google Cast: Active')
+          : report.mirroring.googleCastInstalled
+            ? (lang === 'ar' ? 'Android Google Cast: معطّل (سيُفعّل تلقائياً)' : 'Android Google Cast: Disabled (will auto-enable)')
+            : (lang === 'ar' ? 'Android Cast: تلفاز AOSP (يدعم DLNA/Miracast)' : 'Android Cast: AOSP TV (DLNA/Miracast ready)'),
+        castReady,
+      ),
+      makePill(
+        miraReady
+          ? (lang === 'ar' ? `Miracast: متوفر (${report.mirroring.miracastPackage})` : `Miracast: Available (${report.mirroring.miracastPackage})`)
+          : (lang === 'ar' ? 'Miracast: غير مدمج بالنظام' : 'Miracast: Not built-in'),
+        miraReady,
+      ),
+    );
+
+    recommendedEditionId = report.mirroring.recommendedEdition;
+    selectedEditionId = recommendedEditionId;
+    renderEditions();
+  }
 
   const modList = document.getElementById('moderateList');
   modList.replaceChildren();
@@ -323,14 +469,13 @@ function renderProbe(report) {
 
 function selectedValues() {
   const target = document.getElementById('tvTarget').value.trim();
-  const tier = document.querySelector('input[name="tier"]:checked')?.value || 'balanced';
-  const adblockDns = document.querySelector('input[name="adblockDns"]:checked')?.value || 'none';
-  const launcherId = selectedLauncherId || document.querySelector('input[name="launcher"]:checked')?.value;
+  const dnsChoice = document.querySelector('input[name="dnsOverride"]:checked')?.value || 'auto';
   return {
     target,
-    tier,
-    adblockDns,
-    launcherId,
+    edition: selectedEditionId,
+    launcherId: selectedLauncherOverride || undefined,
+    adblockDns: dnsChoice === 'auto' ? undefined : dnsChoice,
+    includeMirroring: true,
     extraAppIds: [...selectedExtraAppIds],
     moderateOptInPackages: [...selectedModeratePkgs],
   };
@@ -447,7 +592,7 @@ document.getElementById('probeBtn').addEventListener('click', async () => {
     lastProbe = res.report;
     renderProbe(res.report);
     renderVitalsAndAccess(res.vitals, res.accessAudit);
-    logLine(`Probe complete: ${res.report.manufacturer} ${res.report.model} (${res.report.deviceId})`);
+    logLine(`Probe complete: ${res.report.manufacturer} ${res.report.model} -> recommended edition: ${res.report.mirroring?.recommendedEdition ?? 'medium'}`);
     setStatus('ok');
   } catch (err) {
     logLine(`[ERROR] ${err.message}`);
@@ -461,17 +606,19 @@ async function runAction(dryRun) {
   setBusy(true);
   try {
     const vals = selectedValues();
-    logLine(`${dryRun ? '[DRY-RUN]' : '[TRANSFORM]'} Running tier=${vals.tier} launcher=${vals.launcherId}...`);
+    logLine(`${dryRun ? '[DRY-RUN]' : '[1-CLICK INSTALL]'} Running edition=${vals.edition}...`);
     const res = await api('/api/transform', 'POST', { ...vals, dryRun });
     lastProbe = res.probe;
     renderProbe(res.probe);
-    const chosen = catalogEntries.find((e) => e.id === vals.launcherId);
+    const chosen = catalogEntries.find((e) => e.id === (vals.launcherId || 'margantcovka-tv'));
     lastLauncherPkg = chosen?.packageName || null;
     logLine(JSON.stringify({
+      edition: vals.edition,
       dryRun: res.dryRun,
       deviceId: res.deviceId,
       homeVerified: res.homeVerified,
       rolledBack: res.rolledBack,
+      installedApps: res.installedApps,
       disabledCount: res.disabledPackages.length,
       plannedCommands: dryRun ? res.plannedCommands : undefined,
     }, null, 2));
@@ -490,11 +637,41 @@ async function runAction(dryRun) {
 document.getElementById('dryRunBtn').addEventListener('click', () => runAction(true));
 document.getElementById('transformBtn').addEventListener('click', () => runAction(false));
 
+document.getElementById('launchMirrorBtn').addEventListener('click', async () => {
+  setBusy(true);
+  try {
+    const target = document.getElementById('tvTarget').value.trim();
+    const res = await api('/api/mirror/launch', 'POST', { target, kind: 'airplay' });
+    logLine(`Mirroring receiver opened on TV: ${res.packageName}`);
+    setStatus('ok');
+  } catch (err) {
+    logLine(`[ERROR] ${err.message}`);
+    setStatus('error');
+  } finally {
+    setBusy(false);
+  }
+});
+
+document.getElementById('fixCastBtn').addEventListener('click', async () => {
+  setBusy(true);
+  try {
+    const target = document.getElementById('tvTarget').value.trim();
+    const res = await api('/api/mirror/fix-google-cast', 'POST', { target });
+    logLine(`Android Google Cast enabled: ${res.ok ? 'OK' : 'Check device'}`);
+    setStatus(res.ok ? 'ok' : 'error');
+  } catch (err) {
+    logLine(`[ERROR] ${err.message}`);
+    setStatus('error');
+  } finally {
+    setBusy(false);
+  }
+});
+
 document.getElementById('verifyRebootBtn').addEventListener('click', async () => {
   setBusy(true);
   try {
     const { target, launcherId } = selectedValues();
-    const chosen = catalogEntries.find((e) => e.id === launcherId);
+    const chosen = catalogEntries.find((e) => e.id === (launcherId || 'margantcovka-tv'));
     const pkg = lastLauncherPkg || chosen?.packageName;
     if (!lastProbe?.deviceId || !pkg) {
       throw new Error('Run Probe first so deviceId and launcher package are known.');
@@ -577,7 +754,7 @@ document.getElementById('v2PairConfirmBtn').addEventListener('click', async () =
   try {
     const code = document.getElementById('v2PairCode').value.trim();
     const res = await api('/api/phone-remote/pair-v2-confirm', 'POST', { code });
-    logLine(`Zero-ADB Remote v2 paired with ${res.host}! You can now click "Start Zero-ADB (Protocol v2)" anytime.`);
+    logLine(`Zero-ADB Remote v2 paired with ${res.host}! You can now click "Zero-ADB Remote (Protocol v2)" anytime.`);
   } catch (err) {
     logLine(`[ERROR] ${err.message}`);
   }
@@ -600,11 +777,12 @@ document.getElementById('closeModalBtn').addEventListener('click', () => {
 
 (async () => {
   try {
-    const data = await api('/api/catalog');
-    catalogEntries = data.entries;
+    const [edData, catData] = await Promise.all([api('/api/editions'), api('/api/catalog')]);
+    editionsList = edData.editions || [];
+    catalogEntries = catData.entries || [];
     applyI18n();
     setStatus('ready');
-    logLine(`Loaded ${catalogEntries.length} pinned catalog entries.`);
+    logLine(`Loaded ${editionsList.length} unified editions (Standard / Medium / Lite) and ${catalogEntries.length} SHA-256 pinned packages.`);
   } catch (err) {
     setStatus('error');
     logLine(`[ERROR] ${err.message}`);

@@ -43,9 +43,14 @@
     <string name="shortcut_bluetooth">البلوتوث والريموت</string>
     <string name="shortcut_screensaver">شاشة التوقف / السكون</string>
     <string name="shortcut_system">كافة إعدادات التلفاز</string>
+    <string name="shortcut_phone_mirror">عكس شاشة الهاتف (iPhone و Android)</string>
     <string name="shortcut_phone_share">ربط الهاتف ومشاركة الملفات (LocalSend)</string>
     <string name="shortcut_ambient_clock">شاشة الساعة المحيطة (OLED)</string>
     <string name="shortcut_escape_stock">الشاشة الأصلية / الطوارئ</string>
+    <string name="settings_edition">فئة النسخة والأداء</string>
+    <string name="edition_standard">القياسية (Pro · 5 أعمدة)</string>
+    <string name="edition_medium">المتوسطة (Balanced · 5 أعمدة)</string>
+    <string name="edition_lite">الأقل فئة (Lite · 4 أعمدة)</string>
     <string name="settings_columns">عدد الأعمدة بالصف</string>
     <string name="columns_value">%1$d تطبيقات بالصف</string>
     <string name="settings_pin_lock">قفل التطبيقات بـ PIN</string>

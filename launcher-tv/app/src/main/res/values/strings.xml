@@ -43,9 +43,14 @@
     <string name="shortcut_bluetooth">Bluetooth &amp; Remotes</string>
     <string name="shortcut_screensaver">Screensaver / Sleep</string>
     <string name="shortcut_system">All System Settings</string>
+    <string name="shortcut_phone_mirror">Phone Screen Mirroring (iPhone &amp; Android)</string>
     <string name="shortcut_phone_share">Phone Connect (LocalSend)</string>
     <string name="shortcut_ambient_clock">OLED Ambient Clock</string>
     <string name="shortcut_escape_stock">Open Stock Home / Recovery</string>
+    <string name="settings_edition">Edition Profile</string>
+    <string name="edition_standard">Standard (Pro · 5 Cols)</string>
+    <string name="edition_medium">Medium (Balanced · 5 Cols)</string>
+    <string name="edition_lite">Lite (Ultra-Fast · 4 Cols)</string>
     <string name="settings_columns">Grid Columns</string>
     <string name="columns_value">%1$d per row</string>
     <string name="settings_pin_lock">App Lock PIN</string>

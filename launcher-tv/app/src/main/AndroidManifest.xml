@@ -36,6 +36,9 @@
             <action android:name="android.settings.DREAM_SETTINGS" />
         </intent>
         <intent>
+            <action android:name="android.settings.CAST_SETTINGS" />
+        </intent>
+        <intent>
             <action android:name="android.settings.APPLICATION_DETAILS_SETTINGS" />
             <data android:scheme="package" />
         </intent>
@@ -46,6 +49,9 @@
         <package android:name="com.tcl.home" />
         <package android:name="com.android.launcher3" />
         <package android:name="org.localsend.localsend_app" />
+        <package android:name="com.weenas.castbay" />
+        <package android:name="io.github.litecast" />
+        <package android:name="io.github.jqssun.airplay" />
     </queries>
 
     <application

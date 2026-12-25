@@ -4,6 +4,8 @@ import {
   type CatalogEntry,
 } from '../catalog/apk-verifier.js';
 import {
+  AIRPLAY_RECEIVER_PACKAGES,
+  GOOGLE_CAST_PACKAGE,
   GOOGLE_TV_SETUPWRAITH,
   probeDevice,
   type DeviceProbeReport,
@@ -16,6 +18,7 @@ import {
 } from '../safety/baseline-store.js';
 
 export type SpeedTier = 'light' | 'balanced' | 'max';
+export type OptimizationTier = SpeedTier;
 export type AdblockDnsProvider = 'none' | 'adguard' | 'mullvad';
 
 export const ADBLOCK_DNS_HOSTNAMES: Record<Exclude<AdblockDnsProvider, 'none'>, string> = {
@@ -25,6 +28,7 @@ export const ADBLOCK_DNS_HOSTNAMES: Record<Exclude<AdblockDnsProvider, 'none'>, 
 
 export interface TransformOptions {
   tier: SpeedTier;
+  edition?: 'standard' | 'medium' | 'lite';
   adblockDns?: AdblockDnsProvider;
   launcherEntry: CatalogEntry;
   extraApps: CatalogEntry[];
@@ -224,8 +228,12 @@ export async function runTransform(
     }
   }
 
+  const editionExtra =
+    opts.edition === 'standard' || opts.edition === 'medium' || opts.edition === 'lite'
+      ? ` --es aura_edition ${opts.edition}`
+      : '';
   const startCmd = safeHomeActivity
-    ? `am start -W -n ${safeHomeActivity}`
+    ? `am start -W -n ${safeHomeActivity}${editionExtra}`
     : `monkey -p ${launcherPkg} -c android.intent.category.LEANBACK_LAUNCHER 1`;
 
   const plannedCommands: string[] = [
@@ -257,8 +265,15 @@ export async function runTransform(
   }
   plannedCommands.push('pm trim-caches 999G');
   plannedCommands.push(`cmd package compile -m speed-profile -f ${launcherPkg}`);
+  if (probe.mirroring.googleCastInstalled && !probe.mirroring.googleCastEnabled) {
+    plannedCommands.push(`pm enable ${GOOGLE_CAST_PACKAGE} (restore Android built-in screen cast)`);
+  }
   for (const app of opts.extraApps) {
     plannedCommands.push(`adb install -r <verified:${app.id}@${app.version}>`);
+    if (AIRPLAY_RECEIVER_PACKAGES.includes(app.packageName)) {
+      plannedCommands.push(`appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow`);
+      plannedCommands.push(`dumpsys deviceidle whitelist +${app.packageName}`);
+    }
   }
 
   const securityReminder =
@@ -443,7 +458,21 @@ export async function runTransform(
   await runner.shell('pm trim-caches 999G');
   await runner.shell(`cmd package compile -m speed-profile -f ${launcherPkg}`, 60_000);
 
-  // Step 6: Optional extra verified apps + AOT speed-profile compile
+  // Ensure Android built-in Chromecast screen mirroring is healthy if present on TV
+  if (probe.mirroring.googleCastInstalled && !probe.mirroring.googleCastEnabled) {
+    log?.('[mirror] Re-enabling built-in Google Cast receiver for Android screen mirroring...');
+    await recordPreAction(
+      opts.backupsRoot,
+      probe.deviceId,
+      'enable-google-cast',
+      `pm enable ${GOOGLE_CAST_PACKAGE}`,
+      `pm disable-user --user 0 ${GOOGLE_CAST_PACKAGE}`,
+    );
+    const castRes = await runner.shell(`pm enable ${GOOGLE_CAST_PACKAGE}`);
+    await markActionStatus(opts.backupsRoot, probe.deviceId, 'enable-google-cast', castRes.exitCode === 0 ? 'applied' : 'failed');
+  }
+
+  // Step 6: Optional extra verified apps (incl. AirPlay/DLNA Mirroring & LocalSend) + AOT speed-profile compile
   const installedApps = [opts.launcherEntry.id];
   if (opts.extraApps.length > 0) {
     log?.(`[6/6] Installing ${opts.extraApps.length} verified extra app(s)...`);
@@ -454,6 +483,14 @@ export async function runTransform(
         installedApps.push(app.id);
         const safeAppPkg = assertPackageName(app.packageName);
         await runner.shell(`cmd package compile -m speed-profile -f ${safeAppPkg}`, 60_000);
+        if (AIRPLAY_RECEIVER_PACKAGES.includes(safeAppPkg)) {
+          log?.(`[mirror] Configuring auto-popup overlay & background AirPlay/DLNA listener for ${safeAppPkg}...`);
+          await runner.shell(`appops set ${safeAppPkg} SYSTEM_ALERT_WINDOW allow`);
+          await runner.shell(`dumpsys deviceidle whitelist +${safeAppPkg}`);
+          await runner.shell(`monkey -p ${safeAppPkg} -c android.intent.category.LEANBACK_LAUNCHER 1`);
+          await sleepFn(600);
+          await runner.shell('input keyevent 3');
+        }
       } else {
         log?.(`[warn] Extra app ${app.id} failed to install: ${res.stderr || res.stdout}`);
       }

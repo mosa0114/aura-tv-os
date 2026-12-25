@@ -12,7 +12,17 @@ import {
   scanLanPort5555,
 } from '../../tv-engine/src/adb/discovery.js';
 import { loadCatalogManifest } from '../../tv-engine/src/catalog/apk-verifier.js';
-import { probeDevice } from '../../tv-engine/src/probe/tv-probe.js';
+import {
+  AIRPLAY_RECEIVER_PACKAGES,
+  GOOGLE_CAST_PACKAGE,
+  KNOWN_MIRACAST_PACKAGES,
+  probeDevice,
+} from '../../tv-engine/src/probe/tv-probe.js';
+import {
+  AURA_EDITIONS,
+  assertValidEdition,
+  resolveEditionPlan,
+} from '../../tv-engine/src/editions/editions.js';
 import { readAccessAudit, readTvVitals } from '../../tv-engine/src/probe/vitals.js';
 import { executeRestore } from '../../tv-engine/src/safety/baseline-store.js';
 import {
@@ -126,6 +136,10 @@ export function createStudioServer() {
     }
   });
 
+  app.get('/api/editions', (_req, res) => {
+    res.json({ editions: AURA_EDITIONS });
+  });
+
   app.get('/api/logs', (_req, res) => {
     res.json({ logs: logHistory });
   });
@@ -200,41 +214,144 @@ export function createStudioServer() {
           res.status(400).json({ error: 'target IP[:port] is required' });
           return;
         }
-        const validatedTier = assertValidTier(body.tier ?? 'balanced');
-        const validatedDns = assertValidDnsProvider(body.adblockDns ?? 'none');
+        const rawEdition = asTrimmedString(body.edition);
+        const validatedEdition = rawEdition ? assertValidEdition(rawEdition) : undefined;
+        const validatedTier = validatedEdition ? undefined : assertValidTier(body.tier ?? 'balanced');
+        const validatedDns =
+          body.adblockDns !== undefined && body.adblockDns !== ''
+            ? assertValidDnsProvider(body.adblockDns)
+            : validatedEdition
+              ? undefined
+              : 'none';
         const launcherId = asTrimmedString(body.launcherId) || undefined;
         const catalog = await loadCatalogManifest();
-        const launcherEntry = launcherId
-          ? catalog.find((e) => e.id === launcherId && e.kind === 'launcher')
-          : catalog.find((e) => e.kind === 'launcher' && e.defaultSelected);
-        if (!launcherEntry) {
-          res.status(400).json({ error: `Launcher not found in pinned catalog: ${launcherId ?? 'default'}` });
+        if (launcherId && !catalog.find((e) => e.id === launcherId && e.kind === 'launcher')) {
+          res.status(400).json({ error: `Launcher not found in pinned catalog: ${launcherId}` });
           return;
         }
-        const extraIds = new Set(
-          Array.isArray(body.extraAppIds) ? body.extraAppIds.filter((v): v is string => typeof v === 'string') : [],
-        );
-        const extraApps = catalog.filter((e) => e.kind === 'app' && extraIds.has(e.id));
+        const extraIdsArr = Array.isArray(body.extraAppIds)
+          ? body.extraAppIds.filter((v): v is string => typeof v === 'string')
+          : [];
         const moderateOptInPackages = Array.isArray(body.moderateOptInPackages)
           ? body.moderateOptInPackages.filter((v): v is string => typeof v === 'string')
           : [];
 
         const adbPath = await bootstrapAdb(TOOLS_DIR);
         const serial = await connectDevice(new ExecAdbRunner(adbPath), target);
-        const result = await runTransform(new ExecAdbRunner(adbPath, serial), {
-          tier: validatedTier,
-          adblockDns: validatedDns,
-          launcherEntry,
-          extraApps,
-          moderateOptInPackages,
-          dryRun: Boolean(body.dryRun),
-          backupsRoot: BACKUPS_DIR,
-          cacheDir: CACHE_DIR,
-          onLog: pushLog,
-        });
+        const devRunner = new ExecAdbRunner(adbPath, serial);
+
+        let result;
+        if (validatedEdition) {
+          const preProbe = await probeDevice(devRunner);
+          const plan = resolveEditionPlan(validatedEdition, preProbe, catalog, {
+            launcherId,
+            adblockDns: validatedDns,
+            includeMirroring: body.includeMirroring !== false,
+            extraAppIds: extraIdsArr,
+          });
+          pushLog(
+            `Resolved 1-click edition="${validatedEdition}" -> tier=${plan.tier}, dns=${plan.adblockDns}, mirroring=${plan.mirroringApp?.id ?? 'none'}, extras=[${plan.extraApps.map((a) => a.id).join(', ')}]`,
+          );
+          result = await runTransform(devRunner, {
+            edition: validatedEdition,
+            tier: plan.tier,
+            adblockDns: plan.adblockDns,
+            launcherEntry: plan.launcherEntry,
+            extraApps: plan.extraApps,
+            moderateOptInPackages,
+            dryRun: Boolean(body.dryRun),
+            backupsRoot: BACKUPS_DIR,
+            cacheDir: CACHE_DIR,
+            onLog: pushLog,
+          });
+        } else {
+          const launcherEntry = launcherId
+            ? catalog.find((e) => e.id === launcherId && e.kind === 'launcher')
+            : catalog.find((e) => e.kind === 'launcher' && e.defaultSelected);
+          if (!launcherEntry) {
+            res.status(400).json({ error: `Launcher not found in pinned catalog: ${launcherId ?? 'default'}` });
+            return;
+          }
+          const extraIds = new Set(extraIdsArr);
+          const extraApps = catalog.filter((e) => e.kind === 'app' && extraIds.has(e.id));
+          result = await runTransform(devRunner, {
+            tier: validatedTier!,
+            adblockDns: validatedDns ?? 'none',
+            launcherEntry,
+            extraApps,
+            moderateOptInPackages,
+            dryRun: Boolean(body.dryRun),
+            backupsRoot: BACKUPS_DIR,
+            cacheDir: CACHE_DIR,
+            onLog: pushLog,
+          });
+        }
         res.json(result);
       } catch (err) {
         pushLog(`[ERROR] ${(err as Error).message}`);
+        res.status(400).json({ error: (err as Error).message });
+      }
+    });
+  });
+
+  app.post('/api/mirror/launch', async (req, res) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const target = asTrimmedString(body.target);
+      const kind = asTrimmedString(body.kind) || 'airplay';
+      if (!target) {
+        res.status(400).json({ error: 'target IP[:port] is required' });
+        return;
+      }
+      const adbPath = await bootstrapAdb(TOOLS_DIR);
+      const serial = await connectDevice(new ExecAdbRunner(adbPath), target);
+      const devRunner = new ExecAdbRunner(adbPath, serial);
+      const report = await probeDevice(devRunner);
+
+      const allowedMirrorPkgs = new Set([...AIRPLAY_RECEIVER_PACKAGES, ...KNOWN_MIRACAST_PACKAGES]);
+      const chosenPkg =
+        kind === 'miracast'
+          ? report.mirroring.miracastPackage
+          : report.mirroring.airPlayReceiverPackage ?? report.mirroring.miracastPackage;
+
+      if (!chosenPkg || !allowedMirrorPkgs.has(chosenPkg)) {
+        res.status(404).json({
+          error:
+            kind === 'miracast'
+              ? 'No built-in Miracast receiver found on this TV. Use Google Cast (Android) or CastBay/LiteCast (iPhone/DLNA).'
+              : 'No AirPlay/DLNA receiver installed yet. Run 1-click install first to install CastBay or LiteCast automatically.',
+        });
+        return;
+      }
+      const launchRes = await devRunner.shell(
+        `monkey -p ${chosenPkg} -c android.intent.category.LEANBACK_LAUNCHER 1`,
+      );
+      if (launchRes.exitCode !== 0) {
+        await devRunner.shell(`monkey -p ${chosenPkg} -c android.intent.category.LAUNCHER 1`);
+      }
+      pushLog(`Launched screen mirroring receiver (${chosenPkg}) on TV.`);
+      res.json({ ok: true, packageName: chosenPkg });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/mirror/fix-google-cast', async (req, res) => {
+    await withMutationLock('fix-google-cast', res, async () => {
+      try {
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+        const target = asTrimmedString(body.target);
+        if (!target) {
+          res.status(400).json({ error: 'target IP[:port] is required' });
+          return;
+        }
+        const adbPath = await bootstrapAdb(TOOLS_DIR);
+        const serial = await connectDevice(new ExecAdbRunner(adbPath), target);
+        const devRunner = new ExecAdbRunner(adbPath, serial);
+        const out = await devRunner.shell(`pm enable ${GOOGLE_CAST_PACKAGE}`);
+        pushLog(`Re-enabled Android built-in Google Cast (${GOOGLE_CAST_PACKAGE}).`);
+        res.json({ ok: out.exitCode === 0, stdout: out.stdout.trim() });
+      } catch (err) {
         res.status(400).json({ error: (err as Error).message });
       }
     });

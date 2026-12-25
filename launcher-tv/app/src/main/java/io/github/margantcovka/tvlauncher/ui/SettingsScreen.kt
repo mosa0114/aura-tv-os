@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.margantcovka.tvlauncher.R
+import io.github.margantcovka.tvlauncher.data.AuraEdition
 import io.github.margantcovka.tvlauncher.data.AuraLanguage
 import io.github.margantcovka.tvlauncher.data.AuraTheme
 import io.github.margantcovka.tvlauncher.data.Catalog
@@ -47,11 +48,13 @@ data class RamSnapshot(val freeMb: Long, val totalMb: Long)
 private sealed interface ControlItem {
     data class Header(val text: String) : ControlItem
     data object RamRow : ControlItem
+    data object EditionRow : ControlItem
     data object ThemeRow : ControlItem
     data object LanguageRow : ControlItem
     data object ColumnsRow : ControlItem
     data object PinLockRow : ControlItem
     data class ShortcutRow(val shortcut: ResolvedShortcut) : ControlItem
+    data object PhoneMirrorRow : ControlItem
     data object PhoneShareRow : ControlItem
     data object AmbientClockRow : ControlItem
     data object EscapeHatchRow : ControlItem
@@ -63,13 +66,16 @@ private sealed interface ControlItem {
 @Composable
 fun SettingsScreen(
     catalog: Catalog,
+    edition: AuraEdition,
     theme: AuraTheme,
     language: AuraLanguage,
     columns: Int,
     hasPin: Boolean,
     ram: RamSnapshot,
     shortcuts: List<ResolvedShortcut>,
+    phoneMirrorIntent: Intent?,
     phoneShareIntent: Intent?,
+    onCycleEdition: () -> Unit,
     onCycleTheme: () -> Unit,
     onCycleLanguage: () -> Unit,
     onCycleColumns: () -> Unit,
@@ -85,12 +91,14 @@ fun SettingsScreen(
     val items = buildList {
         add(ControlItem.Header(stringResource(R.string.settings_appearance)))
         add(ControlItem.RamRow)
+        add(ControlItem.EditionRow)
         add(ControlItem.ThemeRow)
         add(ControlItem.LanguageRow)
         add(ControlItem.ColumnsRow)
         add(ControlItem.PinLockRow)
 
         add(ControlItem.Header(stringResource(R.string.settings_shortcuts)))
+        if (phoneMirrorIntent != null) add(ControlItem.PhoneMirrorRow)
         if (phoneShareIntent != null) add(ControlItem.PhoneShareRow)
         add(ControlItem.AmbientClockRow)
         shortcuts.forEach { add(ControlItem.ShortcutRow(it)) }
@@ -140,11 +148,13 @@ fun SettingsScreen(
                 when (item) {
                     is ControlItem.Header -> "h:${item.text}"
                     ControlItem.RamRow -> "ram"
+                    ControlItem.EditionRow -> "edition"
                     ControlItem.ThemeRow -> "theme"
                     ControlItem.LanguageRow -> "lang"
                     ControlItem.ColumnsRow -> "cols"
                     ControlItem.PinLockRow -> "pin"
                     is ControlItem.ShortcutRow -> "sc:${item.shortcut.kind.name}"
+                    ControlItem.PhoneMirrorRow -> "phonemirror"
                     ControlItem.PhoneShareRow -> "phoneshare"
                     ControlItem.AmbientClockRow -> "ambient"
                     ControlItem.EscapeHatchRow -> "escape"
@@ -170,6 +180,19 @@ fun SettingsScreen(
                             style = TextStyle(color = Tokens.textPrimary, fontSize = 16.sp, fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold),
                         )
                     }
+                    ControlItem.EditionRow -> ValueRow(
+                        title = stringResource(R.string.settings_edition),
+                        value = stringResource(
+                            when (edition) {
+                                AuraEdition.STANDARD -> R.string.edition_standard
+                                AuraEdition.MEDIUM -> R.string.edition_medium
+                                AuraEdition.LITE -> R.string.edition_lite
+                            },
+                        ),
+                        dimValue = false,
+                        onClick = onCycleEdition,
+                        modifier = focusModifier,
+                    )
                     ControlItem.ThemeRow -> ValueRow(
                         title = stringResource(R.string.settings_theme),
                         value = stringResource(
@@ -225,6 +248,15 @@ fun SettingsScreen(
                     ) { color ->
                         BasicText(
                             shortcutLabel(item.shortcut.kind),
+                            style = TextStyle(color = color, fontSize = 17.sp, fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold),
+                        )
+                    }
+                    ControlItem.PhoneMirrorRow -> FocusRow(
+                        onClick = { phoneMirrorIntent?.let(onLaunchShortcut) },
+                        modifier = focusModifier.fillMaxWidth(),
+                    ) { color ->
+                        BasicText(
+                            stringResource(R.string.shortcut_phone_mirror),
                             style = TextStyle(color = color, fontSize = 17.sp, fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold),
                         )
                     }

@@ -75,6 +75,8 @@ private val dockBrush = Brush.verticalGradient(
 private val dockBorder = Brush.verticalGradient(
     colors = listOf(Color(0x52FFFFFF), Color(0x22FFFFFF)),
 )
+private val liteDockBg = Color(0xFF181A20)
+private val liteDockBorder = Color(0x28FFFFFF)
 private val pillShape = RoundedCornerShape(999.dp)
 
 private class MoveState(val section: Section, val keys: SnapshotStateList<String>, val original: List<String>, val key: String)
@@ -85,6 +87,7 @@ fun HomeScreen(
     catalog: Catalog?,
     spec: TileSpec,
     columns: Int,
+    liteVisuals: Boolean = false,
     isHome: Boolean,
     homePresses: Int,
     backgroundColor: Color,
@@ -245,16 +248,23 @@ fun HomeScreen(
                         Spacer(Modifier.height(Tokens.shelfHeight - Tokens.rowGap))
                     }
 
-                    // Apple TV Specular Frosted Glass Dock (pinned favorite apps)
+                    // Apple TV Specular Frosted Glass Dock (adapts to ultra-light solid dock on Lite edition)
                     if (pinnedTiles.isNotEmpty()) {
                         item(key = "glass:dock", span = { GridItemSpan(maxLineSpan) }, contentType = "dock") {
-                            Box(
+                            val dockMod = if (liteVisuals) {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(liteDockBg, dockShape)
+                                    .border(1.dp, liteDockBorder, dockShape)
+                                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                            } else {
                                 Modifier
                                     .fillMaxWidth()
                                     .background(dockBrush, dockShape)
                                     .border(1.dp, dockBorder, dockShape)
-                                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                            ) {
+                                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                            }
+                            Box(dockMod) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(Tokens.columnGap),

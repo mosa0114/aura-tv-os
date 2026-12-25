@@ -3,17 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AuraTV Studio — تحويل وتسريع التلفاز بضغطة زر</title>
+  <title>AuraTV Studio — 3 نسخ موحّدة بستايل Apple TV + عرض شاشة الهاتف</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
+  <div class="ambient-glow" aria-hidden="true"></div>
   <div class="shell">
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
         <div>
-          <h1>AuraTV Studio</h1>
-          <p class="subtitle" data-i18n="subtitle">محوّل ومسرّع تلفازات Android TV / Google TV بستايل Apple TV — آمن وقابل للاسترجاع</p>
+          <h1>AuraTV Studio <span class="ver-tag">v4.0</span></h1>
+          <p class="subtitle" data-i18n="subtitle">تحويل وتسريع تلفازات Android TV / Google TV بستايل Apple TV — 3 نسخ موحّدة + عرض كامل لشاشة iPhone و Android بضغطة زر</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -24,12 +25,15 @@
     </header>
 
     <main class="grid">
-      <!-- Step 1: Connect & Read-Only Probe -->
+      <!-- STEP 1: Connect & Read-Only Probe -->
       <section class="card">
         <div class="card-head">
           <div class="step-title">
             <span class="step-num">1</span>
-            <h2 data-i18n="connectTitle">الاتصال والفحص (قراءة فقط)</h2>
+            <div>
+              <h2 data-i18n="connectTitle">الاتصال وفحص التلفاز (قراءة فقط)</h2>
+              <p class="card-sub" data-i18n="connectSub">يفحص الرام والنظام وجاهزية عكس الشاشة ويقترح لك النسخة الأنسب تلقائياً بدون أي تعديل.</p>
+            </div>
           </div>
           <button id="scanBtn" class="btn secondary" type="button" data-i18n="scanBtn">بحث تلقائي على الشبكة</button>
         </div>
@@ -40,11 +44,11 @@
         </div>
 
         <details class="expander">
-          <summary data-i18n="tvGuideSummary">كيف أفعّل تصحيح الشبكة / ADB على التلفاز؟ (خطوات سريعة)</summary>
+          <summary data-i18n="tvGuideSummary">كيف أفعّل تصحيح الشبكة / ADB على التلفاز؟ (3 خطوات سريعة)</summary>
           <ol class="guide-steps">
             <li data-i18n="guide1">على التلفاز افتح: الإعدادات ← النظام ← حول (About) ← اضغط OK سبع مرات على رقم الإصدار (Build) حتى يظهر "أصبحت الآن مطوّراً".</li>
             <li data-i18n="guide2">ارجع إلى الإعدادات ← خيارات المطور ← فعّل "تصحيح USB" و "تصحيح الشبكة / Wireless Debugging".</li>
-            <li data-i18n="guide3">تأكد أن التلفاز والحاسوب على نفس شبكة Wi-Fi، ثم اضغط "بحث تلقائي" أو أدخل عنوان IP التلفاز واضغط "فحص التلفاز" ووافق على نافذة السماح على شاشة التلفاز.</li>
+            <li data-i18n="guide3">تأكد أن التلفاز والحاسوب على نفس شبكة Wi-Fi، ثم اضغط "بحث تلقائي" أو أدخل عنوان IP التلفاز واضغط "فحص التلفاز" ووافق على نافذة السماح.</li>
           </ol>
         </details>
 
@@ -60,114 +64,161 @@
         <div id="discoveredList" class="chips"></div>
         <div id="probeCard" class="probe-summary hidden"></div>
         <div id="vitalsCard" class="vitals-row hidden"></div>
+        <div id="mirrorStatusStrip" class="mirror-strip hidden"></div>
         <div id="accessCard" class="access-card hidden"></div>
       </section>
 
-      <!-- Step 2: Pinned Verified Launcher & Apps Catalog -->
-      <section class="card">
+      <!-- STEP 2: Unified 3 Editions ONLY -->
+      <section class="card editions-section">
         <div class="card-head">
           <div class="step-title">
             <span class="step-num">2</span>
-            <h2 data-i18n="catalogTitle">الواجهة والتطبيقات (مثبّتة بـ SHA-256 وبصمة الشهادة)</h2>
+            <div>
+              <h2 data-i18n="editionsTitle">اختر نسختك (3 نسخ موحّدة فقط — مُعتنى بالتصميم والسرعة)</h2>
+              <p class="card-sub" data-i18n="editionsSub">كل نسخة تدمج الواجهة والتنظيف وحجب الإعلانات ومستقبل عرض شاشة الهاتف (iPhone و Android) تلقائياً حسب معمارية تلفازك.</p>
+            </div>
           </div>
-        </div>
-        <div id="launchersList" class="catalog-grid"></div>
-        <h3 class="subhead" data-i18n="extraAppsTitle">تطبيقات مفتوحة اختيارية (غير مؤشرة افتراضياً)</h3>
-        <div id="appsList" class="catalog-grid"></div>
-      </section>
-
-      <!-- Step 3: Optimization Tier & Moderate Opt-In -->
-      <section class="card">
-        <div class="card-head">
-          <div class="step-title">
-            <span class="step-num">3</span>
-            <h2 data-i18n="tierTitle">مستوى التنظيف والتسريع الآمن</h2>
-          </div>
-        </div>
-        <div class="tier-grid">
-          <label class="tier-option">
-            <input type="radio" name="tier" value="light" />
-            <strong data-i18n="tierLight">خفيف (Light)</strong>
-            <span data-i18n="tierLightDesc">بدون تعطيل اللانشر الأصلي، 0 حزم معطّلة، أنيميشن 0.5x + تنظيف الكاش 999G.</span>
-          </label>
-          <label class="tier-option">
-            <input type="radio" name="tier" value="balanced" checked />
-            <strong data-i18n="tierBalanced">متوازن — موصى به (Balanced)</strong>
-            <span data-i18n="tierBalancedDesc">تعطيل اللانشر الأصلي + setupwraith مع تحقق keyevent 3 + حزم safe فقط + AOT.</span>
-          </label>
-          <label class="tier-option">
-            <input type="radio" name="tier" value="max" />
-            <strong data-i18n="tierMax">أقصى سرعة (Max Speed)</strong>
-            <span data-i18n="tierMaxDesc">المتوازن + تعطيل التوصيات + نوافذ 0.0x مع إبقاء حركة التركيز 0.5x ناعمة.</span>
-          </label>
+          <span class="pill verified-pill" data-i18n="pinnedTag">كل المصادر مثبّتة بـ SHA-256 + شهادة التوقيع</span>
         </div>
 
-        <h3 class="subhead" data-i18n="dnsTitle">حجب الإعلانات على مستوى النظام (Private DNS — بدون استهلاك رام وقابل للاسترجاع)</h3>
-        <div class="tier-grid">
-          <label class="tier-option">
-            <input type="radio" name="adblockDns" value="none" checked />
-            <strong data-i18n="dnsNone">إبقاء DNS التلفاز الأصلي</strong>
-            <span data-i18n="dnsNoneDesc">بدون تعديل إعدادات DNS (مناسب إذا كنت تستخدم VPN).</span>
-          </label>
-          <label class="tier-option">
-            <input type="radio" name="adblockDns" value="adguard" />
-            <strong data-i18n="dnsAdguard">AdGuard DNS (موصى به — حجب الإعلانات)</strong>
-            <span data-i18n="dnsAdguardDesc">يحجب الإعلانات والتتبع داخل التطبيقات والمتصفح عبر dns.adguard-dns.com (Android 9+).</span>
-          </label>
-          <label class="tier-option">
-            <input type="radio" name="adblockDns" value="mullvad" />
-            <strong data-i18n="dnsMullvad">Mullvad AdBlock DNS (خصوصية عالية)</strong>
-            <span data-i18n="dnsMullvadDesc">خادم DNS مفتوح ومضاد للإعلانات والتتبع عبر adblock.dns.mullvad.net (Android 9+).</span>
-          </label>
-        </div>
+        <div id="editionsGrid" class="editions-grid"></div>
 
-        <details id="moderateExpander" class="expander">
-          <summary data-i18n="moderateSummary">خيارات متقدمة: حزم Moderate (لا تُعطَّل تلقائياً — تتطلب موافقة يدوية)</summary>
-          <div id="moderateList" class="moderate-list"></div>
-        </details>
-      </section>
+        <!-- Collapsed Advanced Overrides (keeps main UI ultra-clean while keeping full power-user control) -->
+        <details id="advancedExpander" class="expander">
+          <summary data-i18n="advancedSummary">تخصيص متقدم (اختياري للمحترفين: SmartTube / لانشر بديل / DNS / حزم Moderate)</summary>
+          <div class="advanced-panel">
+            <div class="adv-block">
+              <h3 class="subhead" data-i18n="optAppsTitle">تطبيقات إضافية اختيارية (مثبّتة ببصمة SHA-256 — غير مؤشرة افتراضياً)</h3>
+              <div id="extraAppsList" class="catalog-grid"></div>
+            </div>
 
-      <!-- Step 5: Fast Phone Remote & Quick-Cast Bridge (ADB + Zero-ADB Protocol v2 + QR) -->
-      <section class="card">
-        <div class="card-head">
-          <div class="step-title">
-            <span class="step-num">5</span>
-            <h2 data-i18n="phoneTitle">ربط الهاتف السريع بالتلفاز (QR فوري + Protocol v2 بدون ADB + ريموت باللمس)</h2>
-          </div>
-          <div class="row">
-            <button id="startRemoteBtn" class="btn primary" type="button" data-i18n="startRemoteBtn">تفعيل ربط الهاتف (ADB)</button>
-            <button id="startRemoteV2Btn" class="btn secondary" type="button" data-i18n="startRemoteV2Btn">ربط بدون ADB (Protocol v2)</button>
-            <button id="stopRemoteBtn" class="btn ghost hidden" type="button" data-i18n="stopRemoteBtn">إيقاف الربط</button>
-          </div>
-        </div>
-        <p class="subtitle" data-i18n="phoneDesc">امسح رمز QR بكاميرا iPhone أو Android على نفس الواي فاي للتحكم باللمس والكتابة وإرسال روابط YouTube (مع خيار الإقران ببروتوكول Google TV v2 الذي يعمل حتى بعد إطفاء خيارات المطور).</p>
-        <details class="expander">
-          <summary data-i18n="v2PairSummary">إقران لمرة واحدة ببروتوكول Google TV v2 (يعمل بدون ADB للأبد)</summary>
-          <div class="row mt">
-            <button id="v2PairStartBtn" class="btn secondary" type="button" data-i18n="v2PairStartBtn">إظهار كود الإقران على التلفاز</button>
-            <input id="v2PairCode" type="text" placeholder="كود الـ 6 أحرف من الشاشة (مثل A1B2C3)" dir="ltr" />
-            <button id="v2PairConfirmBtn" class="btn primary" type="button" data-i18n="v2PairConfirmBtn">تأكيد الإقران</button>
+            <div class="adv-block">
+              <h3 class="subhead" data-i18n="launcherOverrideTitle">استبدال اللانشر (افتراضياً لانشر Apple TV مفتوح المصدر)</h3>
+              <div id="launchersList" class="catalog-grid"></div>
+            </div>
+
+            <div class="adv-block">
+              <h3 class="subhead" data-i18n="dnsOverrideTitle">تخصيص DNS لحجب الإعلانات (اختياري — افتراضي حسب النسخة المختارة)</h3>
+              <div class="tier-grid">
+                <label class="tier-option">
+                  <input type="radio" name="dnsOverride" value="auto" checked />
+                  <strong data-i18n="dnsAuto">تلقائي حسب النسخة</strong>
+                  <span data-i18n="dnsAutoDesc">AdGuard DNS في القياسية والمتوسطة، وإبقاء الافتراضي في الأقل فئة.</span>
+                </label>
+                <label class="tier-option">
+                  <input type="radio" name="dnsOverride" value="adguard" />
+                  <strong data-i18n="dnsAdguard">AdGuard DNS</strong>
+                  <span data-i18n="dnsAdguardDesc">حجب إعلانات شامل عبر dns.adguard-dns.com (مع تراجع تلقائي إن حُجب المنفذ 853).</span>
+                </label>
+                <label class="tier-option">
+                  <input type="radio" name="dnsOverride" value="mullvad" />
+                  <strong data-i18n="dnsMullvad">Mullvad AdBlock DNS</strong>
+                  <span data-i18n="dnsMullvadDesc">خادم خصوصية مفتوح عبر adblock.dns.mullvad.net (Android 9+).</span>
+                </label>
+                <label class="tier-option">
+                  <input type="radio" name="dnsOverride" value="none" />
+                  <strong data-i18n="dnsNone">بدون تعديل DNS</strong>
+                  <span data-i18n="dnsNoneDesc">مناسب إذا كنت تستخدم VPN على التلفاز.</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="adv-block">
+              <h3 class="subhead" data-i18n="moderateSummary">حزم Moderate (لا تُعطَّل تلقائياً — تتطلب موافقة يدوية)</h3>
+              <div id="moderateList" class="moderate-list"></div>
+            </div>
           </div>
         </details>
-        <div id="phoneRemoteBox" class="remote-qr-box hidden"></div>
       </section>
 
-      <!-- Step 4: Execute, Verify Reboot, Restore -->
+      <!-- STEP 3: 1-Click Install, Transform & Safe Restore -->
       <section class="card actions-card">
         <div class="card-head">
           <div class="step-title">
-            <span class="step-num">4</span>
-            <h2 data-i18n="actionsTitle">التنفيذ والتحقق والاسترجاع</h2>
+            <span class="step-num">3</span>
+            <div>
+              <h2 data-i18n="actionsTitle">التنصيب والتحويل بضغطة زر + الاسترجاع الآمن</h2>
+              <p class="card-sub" data-i18n="actionsSub">يأخذ نسخة أصلية غير قابلة للكتابة قبل أي تعديل ويتحقق من زر Home تلقائياً مع تراجع فوري عند أي خطأ.</p>
+            </div>
           </div>
           <button id="clearLogBtn" class="btn ghost small" type="button" data-i18n="clearLogBtn">مسح السجل</button>
         </div>
-        <div class="action-bar">
+
+        <div class="cta-row">
+          <button id="transformBtn" class="btn primary hero-cta" type="button" data-i18n="transformBtn">تنصيب وتحويل التلفاز بضغطة زر</button>
           <button id="dryRunBtn" class="btn secondary" type="button" data-i18n="dryRunBtn">معاينة الأوامر (Dry-Run)</button>
-          <button id="transformBtn" class="btn primary large" type="button" data-i18n="transformBtn">تحويل وتسريع التلفاز الآن</button>
           <button id="verifyRebootBtn" class="btn secondary" type="button" data-i18n="verifyRebootBtn">فحص بعد إعادة التشغيل</button>
           <button id="restoreBtn" class="btn danger" type="button" data-i18n="restoreBtn">استرجاع التلفاز للوضع الأصلي</button>
         </div>
-        <pre id="outputConsole" class="console" dir="ltr">AuraTV Studio ready. Run a read-only Probe first.</pre>
+
+        <pre id="outputConsole" class="console" dir="ltr">AuraTV Studio v4.0 ready. Connect your TV and run Probe, or pick one of the 3 editions for 1-click install.</pre>
+      </section>
+
+      <!-- STEP 4: Full Phone Screen Mirroring (iPhone & Android) + QR Touch Remote -->
+      <section class="card">
+        <div class="card-head">
+          <div class="step-title">
+            <span class="step-num">4</span>
+            <div>
+              <h2 data-i18n="mirrorHubTitle">عرض شاشة الهاتف بالكامل على التلفاز (iPhone و Android) + ريموت QR</h2>
+              <p class="card-sub" data-i18n="mirrorHubSub">تغطية شاملة لكل الحالات: iPhone عبر AirPlay (بدون تطبيق على الهاتف) + Android عبر Google Cast / Miracast / DLNA + ريموت لمس فوري.</p>
+            </div>
+          </div>
+          <div class="row">
+            <button id="launchMirrorBtn" class="btn primary" type="button" data-i18n="launchMirrorBtn">افتح مستقبل عكس الشاشة على التلفاز</button>
+            <button id="fixCastBtn" class="btn secondary" type="button" data-i18n="fixCastBtn">تفعيل Google Cast للأندرويد</button>
+          </div>
+        </div>
+
+        <div class="mirror-guides">
+          <div class="mirror-card ios-card">
+            <div class="mirror-card-head">
+              <span class="os-badge ios">iPhone · iPad · Mac</span>
+              <strong data-i18n="iosMirrorTitle">عكس الشاشة الكامل بالصوت (AirPlay)</strong>
+            </div>
+            <ol class="mirror-steps">
+              <li data-i18n="iosStep1">يُثبّت تلقائياً مع النسخة: <strong>CastBay</strong> (لـ Android 6+) أو <strong>LiteCast</strong> (للأقل فئة / Android 5+) مع تفعيل البث التلقائي في الخلفية.</li>
+              <li data-i18n="iosStep2">تأكد أن الآيفون والتلفاز على نفس شبكة Wi-Fi، ثم اسحب <strong>مركز التحكم (Control Center)</strong> في الآيفون.</li>
+              <li data-i18n="iosStep3">اضغط <strong>انعكاس الشاشة (Screen Mirroring)</strong> واختر اسم تلفازك — ستظهر شاشة الآيفون كاملة مع الصوت فوراً بدون أي تطبيق إضافي.</li>
+            </ol>
+          </div>
+
+          <div class="mirror-card android-card">
+            <div class="mirror-card-head">
+              <span class="os-badge android">Android · كل الحالات</span>
+              <strong data-i18n="andMirrorTitle">عكس الشاشة الكامل بالصوت (Cast / Miracast / DLNA)</strong>
+            </div>
+            <ol class="mirror-steps">
+              <li data-i18n="andStep1"><strong>تلفازات Android TV / Google TV:</strong> نحمي ونفعّل <code>Chromecast built-in</code> تلقائياً — اسحب شريط الإشعارات في هاتفك واضغط <strong>بث الشاشة (Cast / Smart View / Google Home)</strong>.</li>
+              <li data-i18n="andStep2"><strong>تلفازات AOSP بـ Miracast:</strong> اضغط زر <strong>افتح مستقبل Miracast</strong> أو افتحه مباشرة من مركز التحكم داخل اللانشر.</li>
+              <li data-i18n="andStep3"><strong>بث الفيديو والملفات على أي تلفاز:</strong> زر البث (DLNA) يعمل فوراً عبر CastBay/LiteCast، ومع النسخة القياسية يتوفر <strong>LocalSend</strong> لنقل أي ملف بضغطة زر.</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="remote-divider">
+          <div class="card-head compact-head">
+            <div>
+              <h3 class="subhead no-top" data-i18n="phoneTitle">ريموت الهاتف باللمس والكيبورد وإرسال روابط YouTube (QR فوري)</h3>
+              <p class="card-sub" data-i18n="phoneDesc">امسح رمز QR بكاميرا هاتفك للتحكم بستايل Apple TV Siri Remote — مع خيار Protocol v2 الذي يعمل حتى بعد إطفاء ADB للأبد.</p>
+            </div>
+            <div class="row">
+              <button id="startRemoteBtn" class="btn secondary" type="button" data-i18n="startRemoteBtn">تشغيل ريموت QR (ADB)</button>
+              <button id="startRemoteV2Btn" class="btn secondary" type="button" data-i18n="startRemoteV2Btn">ريموت بدون ADB (Protocol v2)</button>
+              <button id="stopRemoteBtn" class="btn ghost hidden" type="button" data-i18n="stopRemoteBtn">إيقاف الريموت</button>
+            </div>
+          </div>
+
+          <details class="expander">
+            <summary data-i18n="v2PairSummary">إقران لمرة واحدة ببروتوكول Google TV v2 (يعمل بدون خيارات المطور للأبد)</summary>
+            <div class="row mt">
+              <button id="v2PairStartBtn" class="btn secondary" type="button" data-i18n="v2PairStartBtn">إظهار كود الإقران على التلفاز</button>
+              <input id="v2PairCode" type="text" placeholder="كود الـ 6 أحرف من الشاشة (مثل A1B2C3)" dir="ltr" />
+              <button id="v2PairConfirmBtn" class="btn primary" type="button" data-i18n="v2PairConfirmBtn">تأكيد الإقران</button>
+            </div>
+          </details>
+          <div id="phoneRemoteBox" class="remote-qr-box hidden"></div>
+        </div>
       </section>
     </main>
   </div>
@@ -177,7 +228,7 @@
     <div class="modal-card">
       <h3 data-i18n="modalTitle">تم التحويل بنجاح — خطوة أمان مهمة</h3>
       <p data-i18n="modalBody">
-        بعد التأكد من عمل الواجهة الجديدة (وفحصها بعد إعادة تشغيل التلفاز)، يرجى الدخول إلى
+        بعد التأكد من عمل الواجهة الجديدة ومستقبل عكس الشاشة (وفحصهما بعد إعادة تشغيل التلفاز)، يرجى الدخول إلى
         إعدادات التلفاز ← خيارات المطور وإيقاف تصحيح الشبكة / USB Debugging
         لحماية التلفاز على شبكتك المنزلية.
       </p>
