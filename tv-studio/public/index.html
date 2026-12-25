@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuraTV Studio — تحويل وتسريع التلفاز بضغطة زر</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <h1>AuraTV Studio</h1>
+          <p class="subtitle" data-i18n="subtitle">محوّل ومسرّع تلفازات Android TV / Google TV بستايل Apple TV — آمن وقابل للاسترجاع</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill secure-pill" data-i18n="localOnly">127.0.0.1 فقط · جلسة محمية</span>
+        <button id="langToggle" class="btn ghost" type="button">English</button>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- Step 1: Connect & Read-Only Probe -->
+      <section class="card">
+        <div class="card-head">
+          <h2 data-i18n="connectTitle">1. الاتصال والفحص (قراءة فقط)</h2>
+          <button id="scanBtn" class="btn secondary" type="button" data-i18n="scanBtn">بحث تلقائي على الشبكة</button>
+        </div>
+
+        <div class="row">
+          <input id="tvTarget" type="text" placeholder="192.168.1.45 أو 192.168.1.45:41289" dir="ltr" />
+          <button id="probeBtn" class="btn primary" type="button" data-i18n="probeBtn">فحص التلفاز الآن</button>
+        </div>
+
+        <details class="expander">
+          <summary data-i18n="pairSummary">إقران لاسلكي لأجهزة Android 11+ (Wireless Debugging Pairing)</summary>
+          <div class="row mt">
+            <input id="pairTarget" type="text" placeholder="IP:PAIR_PORT (مثل 192.168.1.45:37123)" dir="ltr" />
+            <input id="pairCode" type="text" placeholder="كود الإقران (6 أرقام)" dir="ltr" />
+            <button id="pairBtn" class="btn secondary" type="button" data-i18n="pairBtn">إقران واتصال</button>
+          </div>
+        </details>
+
+        <div id="discoveredList" class="chips"></div>
+        <div id="probeCard" class="probe-summary hidden"></div>
+      </section>
+
+      <!-- Step 2: Pinned Verified Launcher & Apps Catalog -->
+      <section class="card">
+        <div class="card-head">
+          <h2 data-i18n="catalogTitle">2. الواجهة والتطبيقات (مثبّتة بـ SHA-256 وبصمة الشهادة)</h2>
+        </div>
+        <div id="launchersList" class="catalog-grid"></div>
+        <h3 class="subhead" data-i18n="extraAppsTitle">تطبيقات مفتوحة اختيارية (غير مؤشرة افتراضياً)</h3>
+        <div id="appsList" class="catalog-grid"></div>
+      </section>
+
+      <!-- Step 3: Optimization Tier & Moderate Opt-In -->
+      <section class="card">
+        <div class="card-head">
+          <h2 data-i18n="tierTitle">3. مستوى التنظيف والتسريع الآمن</h2>
+        </div>
+        <div class="tier-grid">
+          <label class="tier-option">
+            <input type="radio" name="tier" value="light" />
+            <strong data-i18n="tierLight">خفيف (Light)</strong>
+            <span data-i18n="tierLightDesc">بدون تعطيل اللانشر الأصلي، 0 حزم معطّلة، أنيميشن 0.5x + تنظيف الكاش 999G.</span>
+          </label>
+          <label class="tier-option">
+            <input type="radio" name="tier" value="balanced" checked />
+            <strong data-i18n="tierBalanced">متوازن — موصى به (Balanced)</strong>
+            <span data-i18n="tierBalancedDesc">تعطيل اللانشر الأصلي + setupwraith مع تحقق keyevent 3 + حزم safe فقط + AOT.</span>
+          </label>
+          <label class="tier-option">
+            <input type="radio" name="tier" value="max" />
+            <strong data-i18n="tierMax">أقصى سرعة (Max Speed)</strong>
+            <span data-i18n="tierMaxDesc">المتوازن + تعطيل التوصيات + نوافذ 0.0x مع إبقاء حركة التركيز 0.5x ناعمة.</span>
+          </label>
+        </div>
+
+        <details id="moderateExpander" class="expander">
+          <summary data-i18n="moderateSummary">خيارات متقدمة: حزم Moderate (لا تُعطَّل تلقائياً — تتطلب موافقة يدوية)</summary>
+          <div id="moderateList" class="moderate-list"></div>
+        </details>
+      </section>
+
+      <!-- Step 4: Execute, Verify Reboot, Restore -->
+      <section class="card actions-card">
+        <div class="card-head">
+          <h2 data-i18n="actionsTitle">4. التنفيذ والتحقق والاسترجاع</h2>
+        </div>
+        <div class="action-bar">
+          <button id="dryRunBtn" class="btn secondary" type="button" data-i18n="dryRunBtn">معاينة الأوامر (Dry-Run)</button>
+          <button id="transformBtn" class="btn primary large" type="button" data-i18n="transformBtn">تحويل وتسريع التلفاز الآن</button>
+          <button id="verifyRebootBtn" class="btn secondary" type="button" data-i18n="verifyRebootBtn">فحص بعد إعادة التشغيل</button>
+          <button id="restoreBtn" class="btn danger" type="button" data-i18n="restoreBtn">استرجاع التلفاز للوضع الأصلي</button>
+        </div>
+        <pre id="outputConsole" class="console" dir="ltr">AuraTV Studio ready. Run a read-only Probe first.</pre>
+      </section>
+    </main>
+  </div>
+
+  <!-- Post-Success Security Reminder Modal -->
+  <div id="securityModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 data-i18n="modalTitle">تم التحويل بنجاح — خطوة أمان مهمة</h3>
+      <p data-i18n="modalBody">
+        بعد التأكد من عمل الواجهة الجديدة (وفحصها بعد إعادة تشغيل التلفاز)، يرجى الدخول إلى
+        <strong>إعدادات التلفاز ← خيارات المطور</strong> وإيقاف <strong>تصحيح الشبكة / USB Debugging</strong>
+        لحماية التلفاز على شبكتك المنزلية.
+      </p>
+      <button id="closeModalBtn" class="btn primary" type="button" data-i18n="modalOk">فهمت، إغلاق</button>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
