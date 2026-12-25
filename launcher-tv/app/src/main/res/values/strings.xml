@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AuraTV</string>
+
+    <string name="section_dock">Favorites</string>
+    <string name="section_apps">Apps</string>
+    <string name="section_sources">Inputs &amp; HDMI</string>
+    <string name="section_more">Control &amp; System</string>
+
+    <string name="tile_home_screen">Control Center</string>
+    <string name="tile_settings">System Settings</string>
+    <string name="tile_stock_home">Stock Home Screen</string>
+    <string name="tile_live_tv">Live TV</string>
+
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="greeting_night">Good night</string>
+
+    <string name="no_apps">No apps found</string>
+    <string name="menu_pin">Pin to Glass Dock</string>
+    <string name="menu_unpin">Remove from Glass Dock</string>
+    <string name="menu_move">Move</string>
+    <string name="menu_hide">Hide from Home Screen</string>
+    <string name="menu_app_info">App Info &amp; Force Stop</string>
+    <string name="menu_cancel">Cancel</string>
+
+    <string name="settings_title">Control Center</string>
+    <string name="settings_hint">100% Offline · Zero Ads\n\nHold OK on any app to pin to Dock, move, hide, or open App Info.</string>
+    <string name="settings_appearance">Appearance &amp; Language</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_midnight">Midnight Glass</string>
+    <string name="theme_oled">OLED Pure Black</string>
+    <string name="theme_slate">Deep Slate</string>
+    <string name="settings_language">Language</string>
+    <string name="lang_system">System</string>
+    <string name="lang_ar">العربية (RTL)</string>
+    <string name="lang_en">English (LTR)</string>
+    <string name="settings_ram">Memory (RAM)</string>
+    <string name="ram_value">%1$d MB free / %2$d MB total</string>
+    <string name="settings_shortcuts">Quick System Shortcuts</string>
+    <string name="shortcut_wifi">Wi-Fi Settings</string>
+    <string name="shortcut_bluetooth">Bluetooth &amp; Remotes</string>
+    <string name="shortcut_screensaver">Screensaver / Sleep</string>
+    <string name="shortcut_system">All System Settings</string>
+    <string name="shortcut_escape_stock">Open Stock Home / Recovery</string>
+    <string name="settings_order">Layout</string>
+    <string name="settings_shown">Shown</string>
+    <string name="settings_hidden">Hidden</string>
+    <string name="settings_reset_order">Reset to Alphabetical Order</string>
+
+    <string name="toast_order_reset">Order reset</string>
+    <string name="toast_open_failed">Could not open “%1$s”</string>
+    <string name="toast_dock_full">Glass Dock holds up to 5 favorites</string>
+    <string name="toast_escape_disabled">Stock launcher is disabled. Opening System Settings / App Info.</string>
+
+    <string name="accessibility_service_label">AuraTV Light Home Redirect</string>
+    <string name="accessibility_service_desc">Optional Light-mode service that redirects the Home button to AuraTV without disabling the stock launcher.</string>
+</resources>
